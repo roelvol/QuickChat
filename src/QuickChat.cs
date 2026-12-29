@@ -1,10 +1,10 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Drawing;
 using System.Windows.Forms;
 using System.Runtime.InteropServices;
 using System.Diagnostics;
-class QuickChat : Form {
+partial class QuickChat : Form {
     [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr hwnd,int id,uint modifiers,uint key);
     [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr hwnd,int id);
     NotifyIcon tray;
@@ -28,11 +28,49 @@ class QuickChat : Form {
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern bool SetProp(IntPtr w,string key,IntPtr value);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr GetProp(IntPtr w,string key);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr RemoveProp(IntPtr w,string key);
-    readonly string marker="QuickChat-"+Guid.NewGuid().ToString();
+    const string marker="FullBright.QuickChat.Window.v3";
+    const string titleId="FullBright.QuickChat.Tray.v3";
+    const int ToggleMessage=0x8001, UpgradeMessage=0x8002;
+    bool upgrading;
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string cls,string title);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr w,int msg,IntPtr wp,IntPtr lp);
+    delegate int PropertyCallback(IntPtr hwnd,IntPtr key,IntPtr value,IntPtr data);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int EnumPropsEx(IntPtr w,PropertyCallback cb,IntPtr data);
+    static bool EdgeWindow(IntPtr w) {
+        var cls=new System.Text.StringBuilder(128);
+        GetClassName(w,cls,128);
+        if(cls.ToString()!="Chrome_WidgetWin_1") return false;
+        int pid; GetWindowThreadProcessId(w,out pid);
+        try {using(var p=Process.GetProcessById(pid)) return p.ProcessName=="msedge";}
+        catch {return false;}
+    }
+    void Recover(bool migrate) {
+        EnumWindows(delegate(IntPtr w,IntPtr data) {
+            if(GetProp(w,marker)==(IntPtr)1 && EdgeWindow(w)) {chat=w; return false;}
+            return true;
+        },IntPtr.Zero);
+        if(migrate&&!Tracked) {
+            // v0.2 used a different GUID on every launch. Adopt only its marked Edge app.
+            EnumWindows(delegate(IntPtr w,IntPtr data) {
+                if(!EdgeWindow(w)) return true;
+                string old=null;
+                EnumPropsEx(w,delegate(IntPtr hwnd,IntPtr key,IntPtr value,IntPtr extra) {
+                    if(key.ToInt64()<=65535 || value!=(IntPtr)1) return 1;
+                    string name=Marshal.PtrToStringUni(key);
+                    Guid id;
+                    if(name!=null&&name.StartsWith("QuickChat-",StringComparison.Ordinal)&&Guid.TryParseExact(name.Substring(10),"D",out id)) {old=name;return 0;}
+                    return 1;
+                },IntPtr.Zero);
+                if(old==null||!SetProp(w,marker,(IntPtr)1)) return true;
+                chat=w;RemoveProp(w,old);return false;
+            },IntPtr.Zero);
+        }
+        Preferences.Log(Tracked?"Recovered chat window":"No existing chat window");
+    }
     IntPtr chat;
     bool wantVisible;
     Timer poll=new Timer{Interval=150};
-    DateTime deadline;
+    readonly Stopwatch elapsed=new Stopwatch();
     System.Collections.Generic.HashSet<IntPtr> existing=new System.Collections.Generic.HashSet<IntPtr>();
     bool Tracked { get {return chat!=IntPtr.Zero && GetProp(chat,marker)==(IntPtr)1;} }
     void Toggle() {
@@ -50,23 +88,16 @@ class QuickChat : Form {
             int width=Math.Min(540,r.Width), h=Math.Min(680,r.Height);
             wantVisible=true;
             Process.Start(Edge(),String.Format("--app=https://chatgpt.com/ --window-size={0},{1} --window-position={2},{3}",width,h,r.Left+(r.Width-width)/2,r.Top+(r.Height-h)/2));
-            deadline=DateTime.UtcNow.AddSeconds(25);
+            elapsed.Restart();
             poll.Start();
-        } catch(Exception e) {tray.ShowBalloonTip(5000,"Quick Chat",e.Message,ToolTipIcon.Warning);}
+        } catch(Exception e) {Preferences.Log("Launch failed "+e.GetType().Name);tray.ShowBalloonTip(5000,"Quick Chat",e.Message,ToolTipIcon.Warning);}
     }
     void FindChat(object sender,EventArgs args) {
         EnumWindows(delegate(IntPtr w,IntPtr data){
-            if(existing.Contains(w)||!IsWindowVisible(w)) return true;
+            if(existing.Contains(w)||!IsWindowVisible(w)||!EdgeWindow(w)) return true;
             var s=new System.Text.StringBuilder(512);
-            GetClassName(w,s,512);
-            if(s.ToString()!="Chrome_WidgetWin_1") return true;
             GetWindowText(w,s,512);
-            string title=s.ToString().ToLowerInvariant();
-            if(!title.Contains("chatgpt") || title.Contains("microsoft edge")) return true;
-            int pid;
-            GetWindowThreadProcessId(w,out pid);
-            try {using(var p=Process.GetProcessById(pid)) if(p.ProcessName!="msedge") return true;}
-            catch {return true;}
+            if(!MatchesTitle(s.ToString())) return true;
             if(!SetProp(w,marker,(IntPtr)1)) return true;
             chat=w;
             return false;
@@ -74,46 +105,61 @@ class QuickChat : Form {
         if(Tracked) {
             poll.Stop();
             if(!wantVisible) ShowWindow(chat,0);
-        } else if(DateTime.UtcNow>deadline) {
+        } else if(elapsed.Elapsed.TotalSeconds>25) {
             poll.Stop();
+            Preferences.Log("Window identification timeout");
             tray.ShowBalloonTip(5000,"Quick Chat","Could not identify the new ChatGPT window. Check Edge and try again.",ToolTipIcon.Warning);
         }
     }
+    internal static bool MatchesTitle(string title) {
+        string lower=title.Trim().ToLowerInvariant();
+        return !lower.Contains("microsoft edge") && (lower=="chatgpt" || lower.StartsWith("chatgpt ") || lower.StartsWith("chatgpt:"));
+    }
     protected override void WndProc(ref Message m) {
-        if(m.Msg==0x312 && (m.WParam.ToInt32()==1 || m.WParam.ToInt32()==2)) {Toggle();return;}
+        if(m.Msg==UpgradeMessage && tray!=null) {upgrading=true; Application.ExitThread();return;}
+        if(tray!=null && (m.Msg==ToggleMessage || (m.Msg==0x312 && (m.WParam.ToInt32()==1 || m.WParam.ToInt32()==2)))) {Toggle();return;}
         base.WndProc(ref m);
     }
     [STAThread] static int Main(string[] args) {
-        Application.EnableVisualStyles();
-        using(QuickChat q=new QuickChat()) {
-            bool space=RegisterHotKey(q.Handle,1,0x4001,0x20);
-            bool enter=RegisterHotKey(q.Handle,2,0x4001,0x0D);
-            if(!space && !enter) {MessageBox.Show("Both shortcuts are in use. Check the system tray for Quick Chat.","Quick Chat");return 1;}
-            try {
+        bool created;
+        using(var mutex=new System.Threading.Mutex(false,@"Local\FullBright.QuickChat.Tray",out created)) {
+            if(!created) {
+                if(args.Length==0) {
+                    IntPtr other=FindWindow(null,titleId);
+                    if(other!=IntPtr.Zero) PostMessage(other,ToggleMessage,IntPtr.Zero,IntPtr.Zero);
+                }
+                return 0;
+            }
+            Application.EnableVisualStyles();
+            Application.ThreadException+=delegate(object sender,System.Threading.ThreadExceptionEventArgs e) {
+                Preferences.Log("UI exception "+e.Exception.GetType().Name);
+            };
+            using(QuickChat q=new QuickChat())
+            using(var menu=new ContextMenuStrip())
+            using(q.tray=new NotifyIcon()) {
+                q.Text=titleId;
                 q.poll.Tick+=q.FindChat;
-                ContextMenuStrip menu=new ContextMenuStrip();
                 menu.Items.Add("Show or hide ChatGPT",null,delegate { q.Toggle(); });
+                menu.Items.Add("Keyboard shortcuts...",null,delegate { q.EditSettings(); });
+                menu.Items.Add("Open settings and logs folder",null,delegate { Process.Start("explorer.exe","\""+Preferences.Folder+"\""); });
                 menu.Items.Add("Exit Quick Chat",null,delegate { Application.ExitThread(); });
-                using(q.tray=new NotifyIcon()) {
-                    q.tray.Icon=SystemIcons.Information;
-                    q.tray.Text="Quick Chat"+(enter?"  Alt+Enter":"")+(space?"  Alt+Space":"");
-                    q.tray.ContextMenuStrip=menu;
-                    q.tray.DoubleClick+=delegate { q.Toggle(); };
-                    q.tray.Visible=true;
-                    if(!space||!enter) q.tray.ShowBalloonTip(5000,"Quick Chat",(space?"Alt+Enter":"Alt+Space")+" is already in use.",ToolTipIcon.Warning);
-                    q.Text="QuickChat-"+(space?"S":"")+(enter?"E":"");
+                q.tray.Icon=SystemIcons.Information;
+                q.tray.ContextMenuStrip=menu;
+                q.tray.DoubleClick+=delegate { q.Toggle(); };
+                q.tray.Visible=true;
+                try {
+                    Preferences.Log("Starting 0.3");
+                    q.Recover(Array.IndexOf(args,"--migrate")>=0);
+                    if(!q.Bind(Preferences.Load())) q.tray.ShowBalloonTip(5000,"Quick Chat","A shortcut is in use. Right-click this icon to change it.",ToolTipIcon.Warning);
                     if(args.Length==0) q.Toggle();
                     Application.Run();
+                } finally {
+                    q.poll.Dispose();
+                    if(q.Tracked&&!q.upgrading&&!IsWindowVisible(q.chat)) ShowWindow(q.chat,4);
+                    q.ReleaseKeys();
                     q.tray.Visible=false;
+                    Preferences.Log(q.upgrading?"Upgrade":"Exit");
                 }
-            } finally {
-                q.poll.Dispose();
-                if(q.Tracked) {
-                    if(!IsWindowVisible(q.chat)) ShowWindow(q.chat,4);
-                    RemoveProp(q.chat,q.marker);
-                }
-                if(space) UnregisterHotKey(q.Handle,1);
-                if(enter) UnregisterHotKey(q.Handle,2);
             }
         }
         return 0;
