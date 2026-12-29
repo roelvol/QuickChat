@@ -1,0 +1,7 @@
+bin/
+backups/
+*.user
+*.log
+.vs/
+obj/
+settings/*.ini
