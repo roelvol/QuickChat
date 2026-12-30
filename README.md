@@ -14,7 +14,7 @@ Quick Chat is an independent, open-source Windows utility. It keeps ChatGPT in a
 
 1. On Windows x64, make sure you have the [.NET 10 Desktop Runtime for x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) and [WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/).
 2. Save drafts and exit any old copy from its tray menu. Run **QuickChat-Setup.exe** from [GitHub Releases](https://github.com/roelvol/QuickChat/releases/latest). Setup installs for your account. Alternatively, run **QuickChat.exe** directly.
-3. Press **Alt+Enter**, sign in to ChatGPT and start typing. Use **⋯ → Settings** or the tray menu to change shortcuts. Enable **Window → Start in the tray** to launch at sign-in.
+3. Press **Alt+Space**, sign in to ChatGPT and start typing. Use **⋯ → Settings** or the tray menu to change shortcuts. Enable **Window → Start in the tray** to launch at sign-in.
 
 The executables are unsigned. Compare `Get-FileHash .\QuickChat-Setup.exe -Algorithm SHA256` with the matching line in **SHA256SUMS.txt** on the same release. See [Security](SECURITY.md) for what that check covers.
 
@@ -25,7 +25,7 @@ The executables are unsigned. Compare `Get-FileHash .\QuickChat-Setup.exe -Algor
 
 ## Tap or hold
 
-Tap Alt+Enter to toggle the native window. Hold both keys for 350 ms or more to peek from a hidden window, then release either key to hide it. Holding while the window is already open keeps it open. Alt+Space remains an ordinary toggle.
+Tap Alt+Space to toggle the native window. Hold both keys for 350 ms or more to peek from a hidden window, then release either key to hide it. Holding while the window is already open keeps it open.
 
 The native window hides when focus moves to another application unless pinned. Open **⋯ → Settings** or right-click the tray icon. In **Settings → Window**, you can switch off automatic hiding, peeking, preloading or conversation restore individually. The Edge fallback keeps its regular toggle behavior.
 
@@ -33,7 +33,7 @@ On opening, Quick Chat tries to focus the ChatGPT composer while leaving dialogs
 
 After resume, unlock or display changes, Quick Chat refreshes its shortcuts and retries temporary conflicts. After a browser or renderer exit it tries to reopen ChatGPT once per minute at most. A crash can lose unsent drafts. Use **⋯ → Reload ChatGPT** if recovery fails.
 
-At tray startup the native window can load ChatGPT in the background. After 12 seconds hidden, Quick Chat asks WebView2 to lower memory use and tries to suspend an empty home page until you reopen it. Conversation pages stay awake. Preloading uses more resources up front than leaving the browser closed.
+At tray startup the native window can load ChatGPT in the background. After 8 seconds hidden, Quick Chat asks WebView2 to lower memory use and tries to suspend an empty home page until you reopen it. Conversation pages stay awake. Preloading uses more resources up front than leaving the browser closed.
 
 When restore is enabled, Quick Chat saves the path of a normal ChatGPT conversation locally in window.json, excluding query parameters and fragments. The path can identify the conversation. Disabling restore clears it. New Chat clears the previous path. Restore needs an accessible conversation and a signed-in profile. It does not save unsent drafts or recover a conversation from an older app version that never saved a path.
 
@@ -59,9 +59,13 @@ In **Settings → Window**, choose an accent, theme and optional model ID. A mod
 
 ## Shortcuts
 
+Focus a shortcut field in Settings and press Alt or Ctrl+Alt with a letter. The field also accepts Alt+Space, Ctrl+Alt+Space and Ctrl+Shift+Space. Conflicts with Quick Chat and registered global shortcuts appear before saving. Use the list if another program intercepts your keypress. Find preload, restore and model preferences under **Window → Advanced**.
+
+For two-key shortcuts, try Alt+Q for selection, Alt+X for capture, Alt+V for clipboard, Alt+N for new chat and Alt+P for pinning. Choose them in **Settings → Shortcuts**. Global shortcuts can override app menu keys.
+
 | Default keys | Action |
 | --- | --- |
-| Alt+Enter or Alt+Space | Show or hide the current window |
+| Alt+Space | Show or hide the current window |
 | Ctrl+Alt+Q | Paste selected text from the focused app |
 | Ctrl+Alt+S | Drag to capture a region. Escape cancels. |
 | Ctrl+Alt+V | Paste clipboard text or an image |
@@ -96,7 +100,7 @@ Use Windows x64, the .NET 10 SDK or newer with .NET 10 Desktop Runtime, Microsof
 The installer publishes a framework-dependent executable, installs under %LOCALAPPDATA%\FullBright\QuickChat and adds a Start menu shortcut. Launch starts it in the tray. To try it without installing run Build.ps1 and then bin\QuickChat.exe. Quit any portable copy before installing.
 
 - Run .\installer\Install.ps1 -StartAtLogin to start silently at sign-in. Use -DisableStartup to remove that shortcut. Neither switch changes your other settings. Omitting both preserves your choice.
-- Right-click the tray icon and choose **Settings** to change the global shortcuts. Keep at least one active toggle.
+- Right-click the tray icon and choose **Settings** to change the global shortcuts. Toggle chat requires a shortcut.
 - **Open settings and logs folder** opens the local folder containing settings.ini, workflows.json, window.json, QuickChat.log and the private WebView2 browser profile. Do not share that folder. The app log records lifecycle events, error types and shortcut conflicts. It does not record chat text.
 
 ## Recovery and removal

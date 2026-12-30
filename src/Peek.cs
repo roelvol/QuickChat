@@ -8,12 +8,12 @@ partial class QuickChat
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
     Action pendingRelease;
     bool PanelShown => panel is { OpenForUse: true, Hiding: false } && panel.WindowState != System.Windows.WindowState.Minimized;
-    static bool ChordDown() => GetAsyncKeyState(0x0D) < 0 && GetAsyncKeyState(0x12) < 0;
+    static bool ChordDown() => GetAsyncKeyState(0x20) < 0 && GetAsyncKeyState(0x12) < 0;
     internal static bool HideOnRelease(bool startedVisible, long milliseconds) =>
         startedVisible ? milliseconds < 350 : milliseconds >= 350;
 
     // Observe just the registered chord and only until either key is released.
-    async void AltEnter()
+    async void AltSpace()
     {
         if (busy || editor != null) return;
         pendingRelease?.Invoke();

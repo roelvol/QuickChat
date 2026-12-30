@@ -1,112 +1,183 @@
-﻿<Window x:ClassModifier="internal" x:Class="FullBright.SettingsWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+﻿<Window x:ClassModifier="internal" x:Class="FullBright.SettingsWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Quick Chat settings"
- Width="496" Height="528" MinWidth="430" MinHeight="390" WindowStartupLocation="CenterScreen"
- Background="#F4F7F6" Foreground="#183936" FontFamily="Segoe UI" FontSize="14" Topmost="True">
+ Width="730" Height="630" MinWidth="650" MinHeight="440" WindowStartupLocation="CenterScreen"
+ Background="{DynamicResource Paper}" Foreground="{DynamicResource Ink}" FontFamily="./Fonts/#Inter, Segoe UI"
+ FontSize="14" UseLayoutRounding="True" Topmost="True">
  <Window.Resources>
-  <Style TargetType="TabItem">
-   <Setter Property="Template">
-    <Setter.Value>
-     <ControlTemplate TargetType="TabItem">
-      <Border Name="Tab" Padding="9,9" Margin="0,0,2,4" CornerRadius="5" Background="Transparent">
-       <ContentPresenter Name="Label" ContentSource="Header" RecognizesAccessKey="True"/>
-      </Border>
-      <ControlTemplate.Triggers>
-       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tab" Property="Background" Value="#DFECE7"/></Trigger>
-       <Trigger Property="IsSelected" Value="True">
-        <Setter TargetName="Tab" Property="Background" Value="#125949"/>
-        <Setter TargetName="Label" Property="TextElement.Foreground" Value="White"/>
-       </Trigger>
-       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Tab" Property="BorderBrush" Value="#54C79B"/><Setter TargetName="Tab" Property="BorderThickness" Value="1"/></Trigger>
-      </ControlTemplate.Triggers>
-     </ControlTemplate>
-    </Setter.Value>
-   </Setter>
-  </Style>
+  <ResourceDictionary Source="SettingsStyles.xaml"/>
  </Window.Resources>
- <DockPanel Margin="12">
-  <StackPanel DockPanel.Dock="Bottom">
-   <TextBlock Name="Error" Foreground="#A43925" TextWrapping="Wrap" Margin="0,6"/>
-   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-    <Button Content="Cancel" Width="85" Height="34" IsCancel="True"/>
-    <Button Content="Save" Width="92" Height="34" Background="#125949" Foreground="White" Margin="8,0,0,0" Click="Save"/>
-   </StackPanel>
-  </StackPanel>
-  <TabControl Name="Pages" Padding="12" Background="White" BorderBrush="#CDDAD5">
-  <TabItem Header="Shortcuts" Padding="6,5">
-  <ScrollViewer VerticalScrollBarVisibility="Auto">
-   <StackPanel Margin="0,0,10,0">
-    <TextBlock Text="Global shortcuts" Margin="0,4,0,4" FontWeight="SemiBold" FontSize="16"/>
-    <TextBlock TextWrapping="Wrap" Text="Paste shortcuts send content to the ChatGPT input. Images may upload immediately. Choose Off to release a shortcut." Margin="0,3,0,10"/>
-    <StackPanel Name="Rows"/>
-    </StackPanel></ScrollViewer></TabItem>
-  <TabItem Header="Prompts" Name="PromptsTab" Padding="6,5">
-  <ScrollViewer VerticalScrollBarVisibility="Auto">
-   <StackPanel Margin="3">
-    <TextBlock Text="Prompt library" FontSize="17" FontWeight="SemiBold"/>
-    <TextBlock Margin="0,5,0,10" TextWrapping="Wrap" Text="Choose a prompt to edit it. Shortcuts paste instructions and selected text into ChatGPT."/>
-    <ListBox Name="List" DisplayMemberPath="Name" SelectionChanged="SelectPrompt" Height="134" AutomationProperties.Name="Prompts"/>
-    <WrapPanel Margin="0,8">
-     <Button Content="New" Padding="14,4" Click="CreatePrompt"/>
-     <Button Content="Move up" Margin="6,0,0,0" Padding="10,4" Click="MoveUp"/>
-     <Button Content="Move down" Margin="6,0,0,0" Padding="10,4" Click="MoveDown"/>
-     <Button Content="Remove" Margin="6,0" Padding="14,4" Click="RemovePrompt"/>
-    </WrapPanel>
-    <Grid Name="Fields">
-     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="165"/></Grid.ColumnDefinitions>
-     <StackPanel Margin="0,0,10,0">
-      <TextBlock Text="Name"/>
-      <TextBox Name="PromptName" MaxLength="60" Padding="5" Margin="0,4" TextChanged="EditPrompt"/>
-     </StackPanel>
-     <StackPanel Grid.Column="1">
-      <TextBlock Text="Global shortcut"/>
-      <ComboBox Name="BindingKey" Margin="0,4" Height="30" SelectionChanged="EditPrompt"/>
-     </StackPanel>
-    </Grid>
-    <TextBlock Text="Instructions" Margin="0,10,0,4"/>
-    <TextBox Name="Instructions" TextChanged="EditPrompt" Padding="8" Height="130" TextWrapping="Wrap" AcceptsReturn="True" MaxLength="8000" VerticalScrollBarVisibility="Auto"/>
-    <TextBlock Text="Use {text} for the selection. If omitted, the selection goes after your instructions." Margin="0,8,0,0" TextWrapping="Wrap"/>
-   </StackPanel>
-  </ScrollViewer>
-  </TabItem>
-  <TabItem Header="Window" Padding="6,5">
-  <ScrollViewer VerticalScrollBarVisibility="Auto">
-   <StackPanel Margin="3">
-    <TextBlock Text="Window and startup" FontWeight="SemiBold" FontSize="16"/>
-    <DockPanel Margin="0,10,0,4">
-     <TextBlock Text="Opacity" Width="108"/>
-     <TextBlock Text="{Binding ElementName=Level,Path=Value,StringFormat={}{0:0}%}" DockPanel.Dock="Right" Width="50" TextAlignment="Right"/>
-     <Slider Name="Level" Minimum="60" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True"/>
+ <Grid Background="{DynamicResource Paper}">
+  <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <TabControl Name="Pages" TabStripPlacement="Left" Foreground="{DynamicResource Ink}">
+   <TabControl.Template>
+    <ControlTemplate TargetType="TabControl">
+     <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="194"/><ColumnDefinition/></Grid.ColumnDefinitions>
+      <Border Background="{DynamicResource Sidebar}" Padding="12,22,12,0">
+       <StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="4,0,0,28">
+         <Border Background="{StaticResource Blue}" Width="30" Height="30" CornerRadius="8">
+          <Path Fill="White" Data="M 8,0 L 0,10 H 5 L 4,16 L 13,6 H 7 Z" Stretch="Fill" Width="15" Height="19"/>
+         </Border>
+         <TextBlock Text="Quick Chat" Foreground="White" FontSize="17" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"/>
+        </StackPanel>
+        <TextBlock Text="SETTINGS" FontWeight="SemiBold" FontSize="12" Foreground="#A4A8B5" Margin="10,0,0,10"/>
+        <StackPanel IsItemsHost="True" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+       </StackPanel>
+      </Border>
+      <ContentPresenter Grid.Column="1" Name="PART_SelectedContentHost" ContentSource="SelectedContent" Margin="24,22,22,0"/>
+     </Grid>
+    </ControlTemplate>
+   </TabControl.Template>
+   <TabItem Header="Shortcuts" Tag="&#xE765;" >
+    <DockPanel TextElement.Foreground="{DynamicResource Ink}" TextElement.FontWeight="Normal">
+     <TextBlock DockPanel.Dock="Top" Text="Keyboard shortcuts" Style="{StaticResource Heading}"/>
+     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel><Border Style="{StaticResource Panel}">
+       <StackPanel Name="Rows"/>
+      </Border>
+      <TextBlock Style="{StaticResource Hint}" Text="Focus a shortcut and press Alt or Ctrl+Alt with a letter, or pick from the list. Choose Off to free it. Images may upload immediately."/></StackPanel>
+     </ScrollViewer>
     </DockPanel>
-    <CheckBox Name="Animation" Content="Fade in and out" Margin="0,6"/>
-    <CheckBox Name="Follow" Content="Open on the monitor under the pointer" Margin="0,6"/>
-    <CheckBox Name="AutoHide" Content="Hide on focus loss unless pinned" Margin="0,6"/>
-    <CheckBox Name="Peek" Content="Hold Alt+Enter to peek" Margin="0,6"/>
-    <CheckBox Name="Preload" Content="Preload ChatGPT on tray startup" Margin="0,6"/>
-    <CheckBox Name="Restore" Content="Reopen the last saved chat after restart" Margin="0,6"/>
-    <CheckBox Name="Login" Content="Start in the tray when I sign in to Windows" Margin="0,6"/>
-    <Separator Margin="0,10"/>
-    <TextBlock Text="Accent" FontWeight="SemiBold"/>
-    <ComboBox Name="Accent" Height="30" Margin="0,6"/>
-    <CheckBox Name="Light" Content="Light theme" Margin="0,6"/>
-    <CheckBox Name="Pinned" Content="Keep on top" Margin="0,6"/>
-    <TextBlock Text="Preferred model ID (optional)" FontWeight="SemiBold" Margin="0,14,0,4"/>
-    <TextBox Name="Model" MaxLength="80" Padding="5"/>
-    <TextBlock Text="Only applies to new native chats when ChatGPT supports the model link. Leave blank for the account default." TextWrapping="Wrap" Margin="0,6"/>
-   </StackPanel>
-  </ScrollViewer></TabItem>
-  <TabItem Header="Updates &amp; backup" Padding="6,5">
-   <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="3">
-    <TextBlock Text="Settings backup" FontSize="17" FontWeight="SemiBold"/>
-    <TextBlock TextWrapping="Wrap" Margin="0,8" Text="The JSON file includes your prompts in plain text, shortcuts and window preferences. It excludes chats, sign-in details, monitor position and startup. Review imports before saving."/>
-    <WrapPanel Margin="0,6"><Button Padding="14,6" Click="Export" Content="Export JSON"/><Button Padding="14,6" Margin="8,0" Click="Import" Content="Import JSON"/></WrapPanel>
-    <Separator Margin="0,20"/>
-    <TextBlock Name="AppVersion" FontSize="17" FontWeight="SemiBold"/>
-    <CheckBox Name="CheckDaily" Content="Check GitHub daily and notify me" Margin="0,8,0,0"/>
-    <WrapPanel Margin="0,12"><Button Content="Check for updates" Name="Check" Click="CheckUpdates" Padding="12,6"/><Button Content="GitHub releases" Click="ViewTags" Margin="6,0" Padding="12,6"/></WrapPanel>
-    <Button Content="Install and restart" Name="Install" Visibility="Collapsed" Click="InstallUpdate" Padding="12,6" HorizontalAlignment="Left" Margin="0,0,0,10"/>
-    <TextBlock TextWrapping="Wrap" Name="UpdateStatus" Text="Updates install on request. Restarting closes unsent drafts."/>
-   </StackPanel></ScrollViewer>
-  </TabItem>
+   </TabItem>
+   <TabItem Header="Prompts" Tag="&#xE8BD;" Name="PromptsTab">
+    <DockPanel TextElement.Foreground="{DynamicResource Ink}" TextElement.FontWeight="Normal">
+     <TextBlock DockPanel.Dock="Top" Text="Prompt library" Style="{StaticResource Heading}"/>
+     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel><Border Style="{StaticResource Panel}">
+      <StackPanel>
+       <ListBox Name="List" DisplayMemberPath="Name" SelectionChanged="SelectPrompt" Height="142" AutomationProperties.Name="Prompts" Background="{DynamicResource Surface}" Foreground="{DynamicResource Ink}" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.ItemContainerStyle>
+         <Style TargetType="ListBoxItem">
+          <Setter Property="Template">
+           <Setter.Value><ControlTemplate TargetType="ListBoxItem">
+            <Border Name="Item" Padding="9,5" CornerRadius="5" Background="Transparent">
+             <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+            </Border>
+            <ControlTemplate.Triggers>
+             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource Neutral}"/></Trigger>
+             <Trigger Property="IsSelected" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource Selected}"/><Setter Property="Foreground" Value="{DynamicResource AccentColor}"/></Trigger>
+            </ControlTemplate.Triggers>
+           </ControlTemplate></Setter.Value>
+          </Setter>
+         </Style>
+        </ListBox.ItemContainerStyle>
+       </ListBox>
+       <WrapPanel Margin="0,8,0,0">
+        <Button Content="New" Click="CreatePrompt"/>
+        <Button Content="Move up" Margin="6,0,0,0" Click="MoveUp"/>
+        <Button Content="Move down" Margin="6,0,0,0" Click="MoveDown"/>
+        <Button Content="Remove" Margin="6,0,0,0" Foreground="{DynamicResource Danger}" Click="RemovePrompt"/>
+       </WrapPanel>
+      </StackPanel>
+     </Border>
+     <Border Style="{StaticResource Panel}" Margin="0">
+      <StackPanel>
+       <Grid Name="Fields">
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="154"/></Grid.ColumnDefinitions>
+        <StackPanel Margin="0,0,12,0">
+         <TextBlock Text="Name" Margin="0,0,0,6"/>
+         <TextBox Name="PromptName" AutomationProperties.Name="Prompt name" MaxLength="60" TextChanged="EditPrompt"/>
+        </StackPanel>
+        <StackPanel Grid.Column="1">
+         <TextBlock Text="Global shortcut" Margin="0,0,0,6"/>
+         <ComboBox Name="BindingKey" AutomationProperties.Name="Prompt shortcut" SelectionChanged="EditPrompt"/>
+        </StackPanel>
+       </Grid>
+       <TextBlock Text="Instructions" Margin="0,12,0,6"/>
+       <TextBox Name="Instructions" AutomationProperties.Name="Instructions" TextChanged="EditPrompt" Height="84" VerticalContentAlignment="Top" TextWrapping="Wrap" AcceptsReturn="True" MaxLength="8000" VerticalScrollBarVisibility="Auto"/>
+       <TextBlock Style="{StaticResource Hint}" Text="Use {text} to position the selection in your prompt." Margin="0,6,0,0"/>
+      </StackPanel>
+     </Border></StackPanel>
+     </ScrollViewer>
+    </DockPanel>
+   </TabItem>
+   <TabItem Header="Window" Tag="&#xE7F4;" >
+    <DockPanel TextElement.Foreground="{DynamicResource Ink}" TextElement.FontWeight="Normal">
+     <TextBlock DockPanel.Dock="Top" Text="Window and startup" Style="{StaticResource Heading}"/>
+     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel><Border Style="{StaticResource Panel}"><StackPanel>
+      <TextBlock Text="Appearance" Style="{StaticResource Section}"/>
+      <DockPanel Margin="0,2,0,10">
+       <ComboBox Name="SizeChoice" DockPanel.Dock="Right" Width="210" AutomationProperties.Name="Default window size" SelectedValuePath="Preset"/>
+       <TextBlock Text="Default size" VerticalAlignment="Center"/>
+      </DockPanel>
+      <DockPanel Margin="0,0,0,8">
+       <ComboBox Name="Accent" DockPanel.Dock="Right" Width="210" AutomationProperties.Name="Chat accent"/>
+       <TextBlock Text="Chat accent" VerticalAlignment="Center"/>
+      </DockPanel>
+      <DockPanel Margin="0,4,0,12">
+       <DockPanel DockPanel.Dock="Right" Width="210">
+        <TextBlock Text="{Binding ElementName=Level,Path=Value,StringFormat={}{0:0}%}" DockPanel.Dock="Right" Width="52" TextAlignment="Right" VerticalAlignment="Center"/>
+        <Slider Name="Level" IsMoveToPointEnabled="True" Minimum="60" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" AutomationProperties.Name="Opacity" VerticalAlignment="Center"/>
+       </DockPanel>
+       <TextBlock Text="Opacity" VerticalAlignment="Center"/>
+      </DockPanel>
+      <CheckBox Name="Light" Content="Light theme"/>
+      <CheckBox Name="Animation" Content="Fade in and out"/>
+     </StackPanel></Border><Border Style="{StaticResource Panel}"><StackPanel>
+      <TextBlock Text="Window behavior" Style="{StaticResource Section}"/>
+      <CheckBox Name="Pinned" Content="Keep on top" BorderThickness="0"/>
+      <CheckBox Name="AutoHide" Content="Hide on focus loss unless pinned"/>
+      <CheckBox Name="Peek" Content="Hold Alt+Space to peek"/>
+      <CheckBox Name="Follow" Content="Open on the monitor under the pointer"/>
+     </StackPanel></Border><Border Style="{StaticResource Panel}"><StackPanel>
+      <TextBlock Text="Startup" Style="{StaticResource Section}"/>
+      <CheckBox Name="Login" Content="Start in the tray at Windows sign-in" BorderThickness="0"/>
+     </StackPanel></Border><Border Style="{StaticResource Panel}">
+     <Expander Header="Advanced" Foreground="{DynamicResource Ink}" FontWeight="SemiBold">
+      <StackPanel Margin="0,10,0,0" TextElement.FontWeight="Normal">
+      <CheckBox Name="Preload" Content="Preload ChatGPT on tray startup"/>
+      <CheckBox Name="Restore" Content="Reopen the last saved chat"/>
+      <TextBlock Margin="0,14,0,6" Text="Preferred model ID" Style="{StaticResource Section}"/>
+      <TextBox Name="Model" MaxLength="80" AutomationProperties.Name="Preferred model ID"/>
+      <TextBlock Style="{StaticResource Hint}" Text="Leave blank for the account default. Availability depends on ChatGPT." Margin="0,6,0,0"/>
+     </StackPanel></Expander></Border></StackPanel>
+     </ScrollViewer>
+    </DockPanel>
+   </TabItem>
+   <TabItem Header="Updates &amp; backup" Tag="&#xE895;" >
+    <DockPanel TextElement.Foreground="{DynamicResource Ink}" TextElement.FontWeight="Normal">
+     <TextBlock DockPanel.Dock="Top" Text="Updates and backup" Style="{StaticResource Heading}"/>
+     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel><Border Style="{StaticResource Panel}"><StackPanel>
+      <TextBlock Text="App updates" Style="{StaticResource Section}"/>
+      <TextBlock TextWrapping="Wrap" Name="UpdateStatus" Style="{StaticResource Hint}" Text="You choose when to install an update. Restarting closes unsent drafts."/>
+      <CheckBox Name="CheckDaily" Content="Check GitHub daily and notify me" BorderThickness="0"/>
+      <WrapPanel Margin="0,4,0,4">
+       <Button Content="Check for updates" Name="Check" Click="CheckUpdates"/>
+       <Button Content="GitHub releases" Click="ViewTags" Margin="8,0,0,0"/>
+      </WrapPanel>
+      <Button Content="Install and restart" Name="Install" Visibility="Collapsed" Click="InstallUpdate" HorizontalAlignment="Left" Margin="0,8,0,4"/>
+     </StackPanel></Border><Border Style="{StaticResource Panel}"><StackPanel>
+      <TextBlock Text="Settings backup" Style="{StaticResource Section}"/>
+      <TextBlock Style="{StaticResource Hint}" Text="Backups contain plain-text prompts, shortcuts and window preferences. They exclude chats, sign-in details, monitor positions and startup. Review imports before saving."/>
+      <WrapPanel Margin="0,14,0,4">
+       <Button Click="Export" Content="Export JSON"/>
+       <Button Margin="8,0,0,0" Click="Import" Content="Import JSON"/>
+      </WrapPanel>
+     </StackPanel></Border></StackPanel>
+     </ScrollViewer>
+    </DockPanel>
+   </TabItem>
   </TabControl>
- </DockPanel>
+  <Grid Grid.Row="1">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="194"/><ColumnDefinition/></Grid.ColumnDefinitions>
+   <Border Background="{DynamicResource Sidebar}" Padding="16,0">
+    <Border BorderBrush="#333741" BorderThickness="0,1,0,0">
+     <TextBlock Name="AppVersion" FontSize="12" Foreground="#A4A8B5" VerticalAlignment="Center" Margin="6,0"/>
+    </Border>
+   </Border>
+   <Border Grid.Column="1" Padding="24,14,22,14" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+    <DockPanel>
+     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+      <Button Content="Cancel" Width="84" IsCancel="True"/>
+      <Button Content="Save" Width="92" Style="{StaticResource Primary}" Margin="8,0,0,0" Click="Save"/>
+     </StackPanel>
+     <TextBlock Name="Error" VerticalAlignment="Center" Foreground="{DynamicResource Danger}" FontSize="13" TextWrapping="Wrap" Margin="0,0,10,0"/>
+    </DockPanel>
+   </Border>
+  </Grid>
+ </Grid>
 </Window>

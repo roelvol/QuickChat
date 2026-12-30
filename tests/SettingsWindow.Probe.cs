@@ -1,6 +1,5 @@
 ﻿using System;
 using System.IO;
-using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -14,28 +13,26 @@ internal partial class SettingsWindow
         AppArtwork.Save(directory);
         var keys = Preferences.Defaults;
         var defaults = Workflows.BuiltIn(keys);
-        var example = new SettingsWindow(keys, Enumerable.Repeat(true, defaults.AllKeys(keys).Length).ToArray(), new Placement(), defaults);
-        example.AppVersion.Text = "Quick Chat 1.0.0";
+        var example = new SettingsWindow(keys, new Placement(), defaults, _ => true);
+        example.AppVersion.Text = "Quick Chat 1.1.0";
         example.Login.IsChecked = false;
-        foreach (var (index, name) in new[] { (0, "shortcuts"), (2, "window") })
+        foreach (bool light in new[] { false, true })
+        foreach (var (index, name) in new[] { (0, "shortcuts"), (1, "prompts"), (2, "window"), (3, "updates") })
         {
+            example.Light.IsChecked = light;
             example.Pages.SelectedIndex = index;
             var content = (FrameworkElement)example.Content;
-            var size = new Size(480, 478);
+            var size = new Size(714, 590);
+            content.Width = size.Width;
+            content.Height = size.Height;
             content.Measure(size);
             content.Arrange(new Rect(size));
             content.UpdateLayout();
-            var canvas = new DrawingVisual();
-            using (var dc = canvas.RenderOpen())
-            {
-                dc.DrawRectangle(example.Background, null, new Rect(size));
-                dc.DrawRectangle(new VisualBrush(content), null, new Rect(12, 12, 456, 454));
-            }
-            var image = new RenderTargetBitmap(960, 956, 192, 192, PixelFormats.Pbgra32);
-            image.Render(canvas);
+            var image = new RenderTargetBitmap(714, 590, 96, 96, PixelFormats.Pbgra32);
+            image.Render(content);
             var encoder = new PngBitmapEncoder();
             encoder.Frames.Add(BitmapFrame.Create(image));
-            using var file = File.Create(Path.Combine(directory, name + ".png"));
+            using var file = File.Create(Path.Combine(directory, name + (light ? "-light.png" : ".png")));
             encoder.Save(file);
         }
         example.Close();
@@ -44,6 +41,21 @@ internal partial class SettingsWindow
 
     internal bool VerifyEditor()
     {
+        Assign(selectors[1], "Alt+Space");
+        if (!Error.Text.Contains("assigned twice")) return false;
+        Assign(selectors[1], "Alt+Z");
+        if (!Error.Text.Contains("another app")) return false;
+        Assign(selectors[1], "Alt+X");
+        if (Error.Text.Length != 0 || Collect().Keys[1] != "Alt+X") return false;
+        Assign(selectors[1], Preferences.Defaults[1]);
+        if (SizeChoice.Items.Count != 3 || Collect().Preset != WindowPreset.Medium) return false;
+        foreach (var size in WindowSize.Options)
+        {
+            SizeChoice.SelectedValue = size.Preset;
+            var saved = SettingsBackup.Import(Collect().Export());
+            Populate(saved);
+            if (Collect().Preset != size.Preset) return false;
+        }
         CreatePrompt(null, null);
         PromptName.Text = "My template";
         Instructions.Text = "Shorten {text}";

@@ -35,6 +35,11 @@ internal sealed record Workflows(List<SavedPrompt> Prompts, string Accent = "Min
         return new(items.Select(p => basic.Contains(p.Key) ? p with { Key = "Off" } : p).ToList());
     }
 
+    internal Workflows MigrateShortcuts(string toggle) => this with
+    {
+        Prompts = Prompts?.Select(p => p != null && (p.Key == "Alt+Enter" || (toggle == "Alt+Space" && p.Key == toggle)) ? p with { Key = "Off" } : p).ToList()
+    };
+
     internal void Validate(string[] keys)
     {
         if (keys?.Length != Preferences.Defaults.Length || Prompts == null || Prompts.Count > 32) throw new InvalidDataException("Choose up to 32 prompts.");
@@ -56,6 +61,7 @@ internal sealed record Workflows(List<SavedPrompt> Prompts, string Accent = "Min
         {
             if (!File.Exists(FileName)) return BuiltIn(keys);
             var data = JsonSerializer.Deserialize<Workflows>(SettingsFiles.Read(FileName, SettingsFiles.BackupLimit), SettingsFiles.Strict) ?? throw new InvalidDataException();
+            data = data.MigrateShortcuts(keys[0]);
             data.Validate(keys);
             return data;
         }
@@ -73,11 +79,11 @@ internal sealed record Workflows(List<SavedPrompt> Prompts, string Accent = "Min
 }
 
 // Deliberately excludes account data, browser storage, drafts and Windows startup.
-internal sealed record SettingsBackup(int Schema, string[] Keys, Workflows Library, int Opacity, bool Animate, bool FollowMouse, bool Light, bool Pinned, bool AutoHide = true, bool Preload = true, bool Restore = true, bool Peek = true, bool CheckDaily = false)
+internal sealed record SettingsBackup(int Schema, string[] Keys, Workflows Library, int Opacity, bool Animate, bool FollowMouse, bool Light, bool Pinned, bool AutoHide = true, bool Preload = true, bool Restore = true, bool Peek = true, bool CheckDaily = false, WindowPreset Preset = WindowPreset.Medium)
 {
     internal SettingsBackup Checked()
     {
-        if (Schema != 1 || Library == null || Opacity < 60 || Opacity > 100) throw new InvalidDataException("This backup is invalid or from an unsupported version.");
+        if (!Enum.IsDefined(Preset) || Schema != 1 || Library == null || Opacity < 60 || Opacity > 100) throw new InvalidDataException("This backup is invalid or from an unsupported version.");
         Library.Validate(Keys);
         return this;
     }
@@ -87,6 +93,13 @@ internal sealed record SettingsBackup(int Schema, string[] Keys, Workflows Libra
     {
         if (json.Length > SettingsFiles.BackupLimit) throw new InvalidDataException("Backup exceeds the size limit.");
         var data = JsonSerializer.Deserialize<SettingsBackup>(json, SettingsFiles.Strict) ?? throw new InvalidDataException();
+        // Older schema 1 backups stored a second toggle at index 1.
+        if (data.Schema == 1 && data.Keys?.Length == 7)
+        {
+            string[] keys = [data.Keys[0], .. data.Keys[2..]];
+            Preferences.MigrateKeys(keys, data.Keys[1]);
+            data = data with { Keys = keys, Library = data.Library?.MigrateShortcuts(keys[0]) };
+        }
         return data.Checked();
     }
 }

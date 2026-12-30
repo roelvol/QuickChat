@@ -1,16 +1,35 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 
 namespace FullBright;
 
+internal enum WindowPreset { Small, Medium, Large }
+
+internal sealed record WindowSize(WindowPreset Preset, int Width, int Height)
+{
+    internal static readonly WindowSize[] Options =
+    [
+        new(WindowPreset.Small, 560, 700),
+        new(WindowPreset.Medium, 680, 760),
+        new(WindowPreset.Large, 800, 880)
+    ];
+
+    internal static WindowSize For(WindowPreset preset) => Options.Single(size => size.Preset == preset);
+    public override string ToString() => $"{Preset}  ·  {Width} × {Height}";
+}
+
 internal sealed class Placement
 {
+    public WindowPreset Preset { get; set; } = WindowPreset.Medium;
+    internal WindowSize DefaultSize => WindowSize.For(Preset);
+
     public System.Collections.Generic.Dictionary<string, DisplayPlacement> Displays { get; set; } = new();
     public double X { get; set; }
     public double Y { get; set; }
-    public double Width { get; set; } = 560;
-    public double Height { get; set; } = 700;
+    public double Width { get; set; } = WindowSize.For(WindowPreset.Medium).Width;
+    public double Height { get; set; } = WindowSize.For(WindowPreset.Medium).Height;
     public bool AutoHide { get; set; } = true;
     public bool Preload { get; set; } = true;
     public bool Restore { get; set; } = true;
@@ -35,7 +54,7 @@ internal sealed class Placement
     internal static Placement Parse(string json)
     {
         var value = JsonSerializer.Deserialize<Placement>(json, SettingsFiles.Strict) ?? throw new InvalidDataException();
-        if (value.Displays?.Count > 128 || !ValidBox(value.X, value.Y, value.Width, value.Height))
+        if (!Enum.IsDefined(value.Preset) || value.Displays?.Count > 128 || !ValidBox(value.X, value.Y, value.Width, value.Height))
             throw new InvalidDataException();
         value.Displays ??= new();
         foreach (var box in value.Displays.Values)
@@ -59,8 +78,25 @@ internal sealed class Placement
         lastSaved = candidate.lastSaved;
     }
 
+    internal void ChangePreset(WindowPreset preset)
+    {
+        if (preset == Preset) return;
+        var size = WindowSize.For(preset);
+        // Keep the candidate independent until the settings write succeeds.
+        Displays = Displays.ToDictionary(pair => pair.Key, pair => pair.Value.Resized(size));
+        if (Placed)
+        {
+            X += (Width - size.Width) / 2;
+            Y += (Height - size.Height) / 2;
+        }
+        Width = size.Width;
+        Height = size.Height;
+        Preset = preset;
+    }
+
     void Apply(SettingsBackup next)
     {
+        ChangePreset(next.Preset);
         Opacity = next.Opacity;
         Animate = next.Animate;
         FollowMouse = next.FollowMouse;

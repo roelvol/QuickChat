@@ -11,18 +11,22 @@ namespace FullBright;
 internal static class Updates
 {
     const string Api = "https://api.github.com/repos/roelvol/QuickChat/releases/latest";
-    static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(45), MaxResponseContentBufferSize = Release.MaxSize };
+    static readonly Lazy<HttpClient> Network = new(() =>
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(45), MaxResponseContentBufferSize = Release.MaxSize };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("FullBright-QuickChat/" + Current);
+        return client;
+    });
     static readonly string Installed = Path.Combine(Preferences.Folder, Release.Asset);
     static readonly string Worker = Path.Combine(Preferences.Folder, "QuickChat.update.exe");
     internal static readonly Version Current = typeof(Updates).Assembly.GetName().Version;
     internal static bool IsInstalled => string.Equals(Environment.ProcessPath, Installed, StringComparison.OrdinalIgnoreCase);
-    static Updates() => Client.DefaultRequestHeaders.UserAgent.ParseAdd("FullBright-QuickChat/" + Current);
 
     internal static bool Due(DateTime last, DateTime now) => last > now || now - last >= TimeSpan.FromDays(1);
 
     internal static async Task<Release> Check()
     {
-        using var response = await Client.GetAsync(Api);
+        using var response = await Network.Value.GetAsync(Api);
         if (response.StatusCode == HttpStatusCode.NotFound) return null;
         response.EnsureSuccessStatusCode();
         return Release.Parse(await response.Content.ReadAsStringAsync());
@@ -30,7 +34,7 @@ internal static class Updates
     internal static async Task Install(Release release)
     {
         if (!IsInstalled || release.Version <= Current) throw new InvalidOperationException();
-        var data = await Client.GetByteArrayAsync(release.Url);
+        var data = await Network.Value.GetByteArrayAsync(release.Url);
         if (!release.Matches(new MemoryStream(data, writable: false))) throw new InvalidDataException();
 
         string temp = Path.Combine(Preferences.Folder, Path.GetRandomFileName());

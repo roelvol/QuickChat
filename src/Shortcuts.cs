@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using FullBright;
@@ -89,19 +88,30 @@ partial class QuickChat
             active[i] = RegisterHotKey(Handle, i + 1, Preferences.Mods(key), Preferences.Key(key));
             if (!active[i]) { failed.Add(key); Preferences.Log("Unavailable shortcut " + key); }
         }
-        tray.Text = "Quick Chat " + Updates.Current.ToString(3) + "  " + string.Join("  ", requested.Take(2).Where((key, i) => active[i]));
+        tray.Text = "Quick Chat " + Updates.Current.ToString(3) + (active[0] ? "  " + requested[0] : "");
         return failed.ToArray();
     }
+    bool Available(string chord)
+    {
+        int index = Array.IndexOf(registered, chord);
+        if (index >= 0 && active[index]) return true;
+        // A temporary ID outside the command range cannot dispatch an action.
+        const int probeId = 0x3000;
+        if (!RegisterHotKey(Handle, probeId, Preferences.Mods(chord), Preferences.Key(chord))) return false;
+        return UnregisterHotKey(Handle, probeId);
+    }
+
     SettingsWindow editor;
     void EditSettings()
     {
         if (editor != null) { editor.Activate(); return; }
-        editor = new SettingsWindow(shortcuts, active, state, library);
+        editor = new SettingsWindow(shortcuts, state, library, Available);
         editor.Apply = SaveSettings;
         try { editor.ShowDialog(); if (editor.RestartRequested) { upgrading = true; BeginInvoke(new Action(Application.ExitThread)); } } finally { editor = null; }
     }
     string SaveSettings(SettingsBackup next, bool start)
     {
+        bool resize = next.Preset != state.Preset;
         var previous = shortcuts;
         var oldLibrary = library;
         bool oldLogin = LoginShortcut.Enabled;
@@ -145,6 +155,7 @@ partial class QuickChat
         ScheduleChecks();
         panel?.SetLibrary(library);
         panel?.RefreshAppearance();
+        if (resize) panel?.ApplyWindowSize();
         return null;
     }
 }

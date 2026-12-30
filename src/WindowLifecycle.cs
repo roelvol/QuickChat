@@ -12,7 +12,7 @@ public partial class Companion
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr handle, out int pid);
     internal int Session { get; private set; }
-    readonly System.Windows.Threading.DispatcherTimer idleTimer = new() { Interval = TimeSpan.FromSeconds(12) };
+    readonly System.Windows.Threading.DispatcherTimer idleTimer = new() { Interval = TimeSpan.FromSeconds(8) };
     bool warmed;
     bool restoring;
     bool firstNavigation = true;

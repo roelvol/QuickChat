@@ -15,7 +15,7 @@ internal sealed record Draft(string Text, byte[] Png = null, bool NeedsInput = f
     internal const int Limit = 100000;
     internal static Draft FromText(string text)
     {
-        if (string.IsNullOrWhiteSpace(text)) throw new CaptureException("No text found. Copy the text and press Ctrl+Alt+V.");
+        if (string.IsNullOrWhiteSpace(text)) throw new CaptureException("No text found. Copy the text and use the clipboard shortcut.");
         if (text.Length > Limit) throw new CaptureException("Select fewer than 100,000 characters.");
         return new Draft(text);
     }

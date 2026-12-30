@@ -44,6 +44,13 @@ internal static class SecurityChecks
         Require(Rejected(() => Placement.Parse("""{"Y":1e300}""")));
         Require(Placement.Parse("""{"Restore":false,"LastPath":"/c/12345678"}""").LastPath == null);
         Require(Placement.Parse("""{"Opacity":5}""").Opacity == 60);
+        var placement = Placement.Parse("""{"Displays":{"one":{"X":200,"Y":100,"Width":620,"Height":760}}}""");
+        Require(placement.DefaultSize.Width == 680);
+        placement.ChangePreset(WindowPreset.Large);
+        Require(placement.Displays["one"] == new DisplayPlacement(110, 40, 800, 880));
+        placement.ChangePreset(WindowPreset.Small);
+        Require(placement.Width == 560 && placement.Height == 700);
+        Require(Rejected(() => Placement.Parse("""{"Preset":42}""")));
         var backup = new SettingsBackup(1, Preferences.Defaults, Workflows.BuiltIn(Preferences.Defaults), 90, true, true, false, false);
         Require(Rejected(() => SettingsBackup.Import(backup.Export().Insert(1, "\"Schema\":1,"))));
         Require(Rejected(() => SettingsBackup.Import(backup.Export().Insert(1, "\"Unexpected\":true,"))));
@@ -73,8 +80,8 @@ internal static class SecurityChecks
         Require(!BrowserPolicy.IsChat(new Uri("https://chatgpt.com:8443")));
         Require(!BrowserPolicy.IsChat(new Uri("https://auth.openai.com")));
         Require(!BrowserPolicy.IsChat(null));
-        Require(QuickChat.MatchesChord("Alt+Enter", (IntPtr)0x000D0001));
-        Require(!QuickChat.MatchesChord("Alt+Enter", (IntPtr)0x00200001));
+        Require(QuickChat.MatchesChord("Alt+Space", (IntPtr)0x00200001));
+        Require(!QuickChat.MatchesChord("Alt+Space", (IntPtr)0x000D0001));
         Require(!QuickChat.MatchesChord("Ctrl+Alt+V", IntPtr.Zero));
         Require(!QuickChat.MatchesChord("Off", IntPtr.Zero));
     }

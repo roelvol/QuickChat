@@ -52,9 +52,22 @@ public partial class Companion
             Dismiss(); if (IsVisible) return 9;
             Show();
             if (!IsVisible || web.CoreWebView2 != browser) return 10;
-            var options = new SettingsWindow(Preferences.Defaults, new bool[12], state, library);
+            var options = new SettingsWindow(Preferences.Defaults, state, library, key => key != "Alt+Z");
             if (!options.VerifyEditor()) return 26;
             options.Close();
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            foreach (var size in WindowSize.Options)
+            {
+                state.ChangePreset(size.Preset);
+                ApplyWindowSize(center: true);
+                var area = System.Windows.Forms.Screen.FromHandle(hwnd).WorkingArea;
+                if (!GetWindowRect(hwnd, out var bounds) ||
+                    bounds.Right - bounds.Left != DisplayPlacement.Pixels(size.Width, Scale(hwnd), area.Width) ||
+                    bounds.Bottom - bounds.Top != DisplayPlacement.Pixels(size.Height, Scale(hwnd), area.Height)) return 43;
+            }
+            state.ChangePreset(WindowPreset.Medium);
+            ApplyWindowSize();
+            Console.WriteLine("All three window sizes and reset passed");
             await System.Threading.Tasks.Task.Delay(350);
             const string text = "document.querySelector('#prompt-textarea,#mobile-composer-prompt')";
             await browser.ExecuteScriptAsync(text + ".blur()");

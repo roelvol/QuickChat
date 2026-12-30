@@ -1,6 +1,6 @@
 ﻿# Contributing to Quick Chat
 
-The primary interaction is Alt+Enter to show or hide a single ChatGPT window. Keep that shortcut fast, keep the page open and keep configuration in Settings.
+The primary interaction is Alt+Space to show or hide a single ChatGPT window. Keep that shortcut fast, keep the page open and keep configuration in Settings.
 
 ## Development
 

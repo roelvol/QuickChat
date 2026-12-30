@@ -1,7 +1,7 @@
 ﻿<Window x:Class="FullBright.Companion"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="FullBright Quick Chat" Width="560" Height="700" MinWidth="380" MinHeight="360"
+ Title="FullBright Quick Chat" MinWidth="380" MinHeight="360"
  WindowStartupLocation="CenterScreen" WindowStyle="None" Background="#202123" FontFamily="Segoe UI">
  <WindowChrome.WindowChrome>
   <WindowChrome CaptionHeight="26" ResizeBorderThickness="6" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>

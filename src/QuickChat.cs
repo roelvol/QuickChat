@@ -94,7 +94,8 @@ sealed partial class QuickChat : Form
             int index = (int)id - 1;
             if (active[index] && MatchesChord(registered[index], m.LParam))
             {
-                if (index <= 1 && shortcuts[index] == "Alt+Enter") AltEnter();
+                if (editor != null) { editor.RecordRegistered(registered[index]); return; }
+                if (index == (int)Command.Primary && shortcuts[index] == "Alt+Space") AltSpace();
                 else if (index < shortcuts.Length) DispatchCommand((Command)index);
                 else DispatchCommand(Command.Selection, library.Prompts[index - shortcuts.Length]);
             }
@@ -152,11 +153,11 @@ sealed partial class QuickChat : Form
                     if (migrate || q.state.Edge || request == EdgeMessage) q.edgeWindow.Recover(migrate);
                     if (request == ToggleMessage) q.Toggle();
                     else if (request != 0) q.Choose(request == EdgeMessage);
-                    else q.BeginInvoke(new Action(q.WarmOnStart));
                     q.updates.Tick += q.CheckRelease;
                     q.ScheduleChecks();
                     if (args is ["--tray", "--ready", var token] && Guid.TryParseExact(token, "N", out var id))
                         q.BeginInvoke(new Action(() => FullBright.Updates.SignalReady(id)));
+                    if (request == 0 && q.state.Preload && !q.state.Edge) q.BeginInvoke(new Action(q.WarmOnStart));
                     Application.Run();
                 }
                 finally

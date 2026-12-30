@@ -11,6 +11,9 @@ namespace FullBright;
 // Offsets are relative to the work area, in device-independent units.
 internal sealed record DisplayPlacement(double X, double Y, double Width, double Height)
 {
+    internal DisplayPlacement Resized(WindowSize size) =>
+        new(X + (Width - size.Width) / 2, Y + (Height - size.Height) / 2, size.Width, size.Height);
+
     internal static int Pixels(double value, double scale, int limit) =>
         (int)Math.Clamp(Math.Round(value * scale), 0, limit);
 
@@ -41,6 +44,23 @@ public partial class Companion
 
     internal static int Fit(int origin, int extent, int size, int? position) =>
         origin + Math.Clamp(position - origin ?? (extent - size) / 2, 0, Math.Max(0, extent - size));
+
+    internal void ApplyWindowSize(bool center = false)
+    {
+        if (warming || exiting) return;
+        if (center) WindowState = WindowState.Normal;
+        if (WindowState != WindowState.Normal) return;
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero || !GetWindowRect(hwnd, out var current)) return;
+        var area = Forms.Screen.FromHandle(hwnd).WorkingArea;
+        double scale = Scale(hwnd);
+        var size = state.DefaultSize;
+        int width = DisplayPlacement.Pixels(size.Width, scale, area.Width);
+        int height = DisplayPlacement.Pixels(size.Height, scale, area.Height);
+        int x = Fit(area.Left, area.Width, width, center ? null : (current.Left + current.Right - width) / 2);
+        int y = Fit(area.Top, area.Height, height, center ? null : (current.Top + current.Bottom - height) / 2);
+        if (SetWindowPos(hwnd, IntPtr.Zero, x, y, width, height, 0x14) && IsVisible) Remember();
+    }
 
     void EnsureVisible(bool center = false)
     {

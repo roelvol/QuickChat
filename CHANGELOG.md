@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## [1.1.0](https://github.com/roelvol/QuickChat/compare/v1.0.0...v1.1.0)
+
+- Tap Alt+Space to toggle or hold to peek. Retire Alt+Enter and migrate existing shortcut settings and backups.
+- Record shortcuts in Settings and see conflicts before saving. Support Alt with any letter.
+- Choose Small, Medium or Large in the redesigned settings window. Find preload, chat restore and model options under Advanced.
+- Defer update networking until needed, signal tray readiness before preload and request lower browser memory use after eight seconds hidden.
+
 ## [1.0.0](https://github.com/roelvol/QuickChat/compare/v0.9.0...v1.0.0)
 
 - Install per user with QuickChat-Setup.exe and remove the app from Windows settings. Keep preferences and the isolated browser profile on uninstall.

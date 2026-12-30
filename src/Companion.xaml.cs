@@ -28,6 +28,8 @@ public sealed partial class Companion : Window, IDisposable
         probe = testFolder != null;
         profile = testFolder ?? Path.Combine(Preferences.Folder, "WebView2");
         InitializeComponent();
+        Width = state.DefaultSize.Width;
+        Height = state.DefaultSize.Height;
         if (state.Placed)
         {
             WindowStartupLocation = WindowStartupLocation.Manual;
@@ -241,12 +243,7 @@ public sealed partial class Companion : Window, IDisposable
         Item("Use my Edge window", edge);
 
         Item("Reload ChatGPT", () => { lastRecovery = 0; ReloadBrowser(); });
-        Item("Reset size and position", () =>
-        {
-            WindowState = WindowState.Normal;
-            Width = 560; Height = 700;
-            EnsureVisible(true); Remember();
-        });
+        Item("Reset size and position", () => ApplyWindowSize(center: true));
         menu.IsOpen = true;
     }
 }

@@ -33,7 +33,7 @@ partial class QuickChat
     async void DispatchCommand(Command command, SavedPrompt prompt = null)
     {
         if (busy || editor != null) return;
-        if (command is Command.Primary or Command.Secondary) { Toggle(); return; }
+        if (command == Command.Primary) { Toggle(); return; }
         busy = true;
         try
         {
@@ -57,7 +57,7 @@ partial class QuickChat
         catch (Exception ex)
         {
             Preferences.Log("Capture failed " + ex.GetType().Name);
-            string hint = command == Command.Selection ? "This app may not expose selected text. Try copying it and using Ctrl+Alt+V." : "Try a smaller image or copy the text again.";
+            string hint = command == Command.Selection ? "This app may not expose selected text. Try copying it and using the clipboard shortcut." : "Try a smaller image or copy the text again.";
             if (ex is CaptureException) hint = ex.Message;
             tray.ShowBalloonTip(4500, "Quick Chat", hint, ToolTipIcon.Info);
         }
