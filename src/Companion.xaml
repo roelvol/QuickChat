@@ -1,0 +1,64 @@
+﻿<Window x:Class="FullBright.Companion"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="FullBright Quick Chat" Width="560" Height="700" MinWidth="380" MinHeight="360"
+ WindowStartupLocation="CenterScreen" WindowStyle="None" Background="#202123" FontFamily="Segoe UI">
+ <WindowChrome.WindowChrome>
+  <WindowChrome CaptionHeight="46" ResizeBorderThickness="6" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
+ </WindowChrome.WindowChrome>
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"/>
+   <Setter Property="Background" Value="Transparent"/>
+   <Setter Property="Height" Value="32"/>
+   <Setter Property="MinWidth" Value="34"/>
+   <Setter Property="Margin" Value="1,0"/>
+   <Setter Property="Padding" Value="7,0"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+   <Setter Property="FontSize" Value="14"/>
+   <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border CornerRadius="7" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#35889090"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Background" Value="#55889090"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter Property="Opacity" Value="0.6"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+ </Window.Resources>
+ <Grid>
+  <Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+  <Border x:Name="Header" Padding="12,0,8,0">
+   <DockPanel LastChildFill="False">
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+     <Border Background="#67F1BC" Width="25" Height="25" CornerRadius="8">
+      <Path Data="M15,3 L6,14 H12 L10,22 L20,10 H14 Z" Fill="#113B36"/>
+     </Border>
+     <TextBlock Text="Quick Chat" FontSize="14" FontWeight="SemiBold" Margin="9,0,0,0" VerticalAlignment="Center"/>
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+     <Button Content="&#xE710;" ToolTip="New chat" AutomationProperties.Name="New chat" Click="NewChat"/>
+     <Button x:Name="Pin" ToolTip="Keep on top" AutomationProperties.Name="Keep on top" Click="TogglePin"/>
+     <Button x:Name="Theme" Content="&#xE706;" ToolTip="Change theme" AutomationProperties.Name="Change theme" Click="ToggleTheme"/>
+     <Button Content="&#xE712;" ToolTip="More options" AutomationProperties.Name="More options" Click="More"/>
+     <Border Background="#45889090" Width="1" Height="18" Margin="5,0"/>
+     <Button Content="&#xE8BB;" ToolTip="Hide (Esc)" AutomationProperties.Name="Hide" Click="HideChat"/>
+    </StackPanel>
+   </DockPanel>
+  </Border>
+  <Grid Grid.Row="1" Name="Body">
+   <StackPanel Name="Status" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="320">
+    <TextBlock Text="Opening ChatGPT…" Name="Message" TextWrapping="Wrap" FontSize="16" TextAlignment="Center" Margin="10"/>
+    <Button Content="Use my Edge window" FontFamily="Segoe UI" ToolTip="Return to the previous Edge session" Click="UseEdge"/>
+   </StackPanel>
+  </Grid>
+ </Grid>
+</Window>

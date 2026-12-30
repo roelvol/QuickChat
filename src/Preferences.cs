@@ -2,8 +2,6 @@
 using System.IO;
 using System.Windows.Forms;
 using System.Reflection;
-[assembly: AssemblyVersion("0.3.0.0")]
-[assembly: AssemblyProduct("FullBright Quick Chat")]
 static class Preferences {
     internal static readonly string Folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"FullBright","QuickChat");
     internal static readonly string FileName=Path.Combine(Folder,"settings.ini");
@@ -67,7 +65,7 @@ partial class QuickChat {
     bool Bind(string[] requested) {
         ReleaseKeys();
         shortcuts=requested;
-        string label="Quick Chat 0.3";
+        string label="Quick Chat 0.4";
         bool ok=true;
         for(int i=0;i<2;i++) {
             string key=requested[i];

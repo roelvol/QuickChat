@@ -1,0 +1,206 @@
+﻿using System;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Interop;
+using System.Text.Json;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
+using System.Diagnostics;
+
+namespace FullBright;
+
+internal sealed class Placement {
+    public double X {get;set;}
+    public double Y {get;set;}
+    public double Width {get;set;}=560;
+    public double Height {get;set;}=700;
+    public bool Pinned {get;set;}
+    public bool Light {get;set;}
+    public bool Edge {get;set;}
+    public bool Placed {get;set;}
+    static string FileName=>Path.Combine(Preferences.Folder,"window.json");
+    internal static Placement Read(){
+        try { if(File.Exists(FileName)) return JsonSerializer.Deserialize<Placement>(File.ReadAllText(FileName))??new(); }
+        catch(Exception ex){ Preferences.Log("Window preferences "+ex.GetType().Name); }
+        return new();
+    }
+    internal void Write(){
+        try {
+            Directory.CreateDirectory(Preferences.Folder);
+            File.WriteAllText(FileName+".tmp",JsonSerializer.Serialize(this));
+            File.Move(FileName+".tmp",FileName,true);
+        } catch(Exception ex){Preferences.Log("Saving placement "+ex.GetType().Name);}
+    }
+}
+
+public partial class Companion : Window {
+    const string Home="https://chatgpt.com/";
+    readonly Placement state;
+    readonly Action edge,settings;
+    readonly string profile;
+    readonly bool probe;
+    bool exiting;
+    WebView2 web;
+    internal Action<int> Result;
+    internal Companion(Placement placement, Action switchEdge, Action shortcuts, string testFolder=null){
+        state=placement; edge=switchEdge; settings=shortcuts;
+        probe=testFolder!=null;
+        profile=testFolder??Path.Combine(Preferences.Folder,"WebView2");
+        InitializeComponent();
+        if(state.Placed){
+            WindowStartupLocation=WindowStartupLocation.Manual;
+            Width=Math.Clamp(state.Width,MinWidth,SystemParameters.VirtualScreenWidth);
+            Height=Math.Clamp(state.Height,MinHeight,SystemParameters.VirtualScreenHeight);
+            Left=state.X;Top=state.Y;
+        }
+        ApplyStyle();
+        SourceInitialized+=delegate {EnsureVisible();};
+        ContentRendered+=delegate {if(web==null) StartBrowser();};
+        Closing+=(_,e)=>{if(!exiting){e.Cancel=true;Dismiss();}};
+        PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape){e.Handled=true;Dismiss();}};
+    }
+    void EnsureVisible(){
+        var hwnd=new WindowInteropHelper(this).Handle;
+        var source=HwndSource.FromHwnd(hwnd);
+        var scale=source.CompositionTarget.TransformToDevice;
+        var area=System.Windows.Forms.Screen.FromHandle(hwnd).WorkingArea;
+        Width=Math.Min(Width,area.Width/scale.M11);
+        Height=Math.Min(Height,area.Height/scale.M22);
+        Left=Math.Clamp(Left,area.Left/scale.M11,Math.Max(area.Left/scale.M11,area.Right/scale.M11-Width));
+        Top=Math.Clamp(Top,area.Top/scale.M22,Math.Max(area.Top/scale.M22,area.Bottom/scale.M22-Height));
+    }
+    void Remember(){
+        if(probe)return;
+        if(WindowState==WindowState.Normal && IsLoaded){
+            state.X=Left;state.Y=Top;state.Width=ActualWidth;state.Height=ActualHeight;state.Placed=true;
+        }
+        state.Write();
+    }
+    internal void Dismiss(){Remember();Hide();}
+    internal void Reveal(){
+        if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
+        Show(); if(WindowState==WindowState.Normal)EnsureVisible();Activate();web?.Focus();
+    }
+    internal void Shutdown(){
+        Remember();exiting=true;
+        web?.Dispose();Close();
+    }
+    void ApplyStyle(){
+        Topmost=state.Pinned;
+        Pin.Content=Topmost?"\uE77A":"\uE718";
+        Pin.ToolTip=Topmost?"Stop keeping on top":"Keep on top";
+        Pin.Background=Topmost?new SolidColorBrush(Color.FromArgb(95,50,189,147)):Brushes.Transparent;
+        Theme.Content=state.Light?"\uE708":"\uE706";
+        Header.Background=new SolidColorBrush(state.Light?Color.FromRgb(235,244,241):Color.FromRgb(22,35,36));
+        Foreground=state.Light?Brushes.Black:Brushes.WhiteSmoke;
+        Background=state.Light?Brushes.White:new SolidColorBrush(Color.FromRgb(32,33,35));
+        if(web?.CoreWebView2!=null)
+            web.CoreWebView2.Profile.PreferredColorScheme=state.Light?CoreWebView2PreferredColorScheme.Light:CoreWebView2PreferredColorScheme.Dark;
+    }
+    internal static bool Allowed(Uri u){
+        if(!u.IsAbsoluteUri||u.Scheme!="https"||!u.IsDefaultPort||u.UserInfo.Length!=0)return false;
+        string host=u.IdnHost.ToLowerInvariant();
+        return host=="chatgpt.com"||host.EndsWith(".chatgpt.com",StringComparison.Ordinal)
+            || host=="openai.com"||host.EndsWith(".openai.com",StringComparison.Ordinal)
+            || host=="accounts.google.com"||host=="login.microsoftonline.com"||host=="login.live.com"
+            || host=="appleid.apple.com"||host=="account.apple.com";
+    }
+    void External(Uri uri){
+        if(probe||uri.Scheme!="https"||uri.UserInfo.Length!=0||!IsVisible)return;
+        Dispatcher.BeginInvoke(new Action(()=>{
+            if(!exiting&&IsVisible&&MessageBox.Show(this,"Open "+uri.IdnHost+" in your default browser?","Quick Chat",MessageBoxButton.YesNo)==MessageBoxResult.Yes)
+                Process.Start(new ProcessStartInfo(uri.AbsoluteUri){UseShellExecute=true});
+        }));
+    }
+    void Failure(string reason){
+        if(exiting)return;
+        if(probe){Result?.Invoke(3);return;}
+        Preferences.Log("WebView2 "+reason);
+        if(web!=null)web.Visibility=Visibility.Collapsed;
+        Status.Visibility=Visibility.Visible;
+        Message.Text="ChatGPT couldn’t load. Retry from the menu or use your Edge window.";
+    }
+    async void StartBrowser(){
+        try{
+            web=new WebView2{CreationProperties=new CoreWebView2CreationProperties{UserDataFolder=profile},
+                DefaultBackgroundColor=state.Light?System.Drawing.Color.White:System.Drawing.Color.FromArgb(32,33,35)};
+            Body.Children.Add(web);
+            await web.EnsureCoreWebView2Async();
+            if(exiting)return;
+            var core=web.CoreWebView2;
+            core.Settings.IsWebMessageEnabled=false;
+            core.Settings.AreHostObjectsAllowed=false;
+            core.NavigationStarting+=(_,e)=>{
+                if(!Uri.TryCreate(e.Uri,UriKind.Absolute,out var uri)){e.Cancel=true;return;}
+                if(!Allowed(uri)){e.Cancel=true;if(e.IsUserInitiated)External(uri);}
+            };
+            core.NewWindowRequested+=(_,e)=>{
+                e.Handled=true;
+                if(e.IsUserInitiated&&Uri.TryCreate(e.Uri,UriKind.Absolute,out var uri))External(uri);
+            };
+            core.ProcessFailed+=(_,e)=>{
+                if(e.ProcessFailedKind==CoreWebView2ProcessFailedKind.BrowserProcessExited||
+                   e.ProcessFailedKind==CoreWebView2ProcessFailedKind.RenderProcessExited) Failure("process exited");
+            };
+            core.NavigationCompleted+=async (_,e)=>{
+                if(exiting||core!=web.CoreWebView2)return;
+                if(!e.IsSuccess&&e.WebErrorStatus==CoreWebView2WebErrorStatus.OperationCanceled)return;
+                if(!e.IsSuccess||e.HttpStatusCode>=400){Failure("navigation "+e.HttpStatusCode);return;}
+                Status.Visibility=Visibility.Collapsed;
+                if(probe){
+                    for(int i=0;i<30&&!exiting;i++){
+                        await System.Threading.Tasks.Task.Delay(500);
+                        if(exiting)return;
+                        try{
+                            if(await core.ExecuteScriptAsync("!!document.querySelector('#prompt-textarea,textarea,[contenteditable=true]')")=="true"){
+                                int check=VerifyControls();
+                                Result?.Invoke(check);return;
+                            }
+                        } catch(Exception){break;}
+                    }
+                    Result?.Invoke(4);
+                }
+            };
+            web.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape){e.Handled=true;Dismiss();}};
+            ApplyStyle();core.Navigate(Home);
+        }catch(Exception ex){Failure(ex.GetType().Name);}
+    }
+    int VerifyControls(){
+        try{
+            TogglePin(null,null);if(!Topmost)return 6;
+            TogglePin(null,null);if(Topmost)return 7;
+            ToggleTheme(null,null);if(!state.Light)return 8;
+            ToggleTheme(null,null);
+            var browser=web.CoreWebView2;
+            Dismiss();if(IsVisible)return 9;
+            Show();
+            return IsVisible && web.CoreWebView2==browser ? 0 : 10;
+        }catch(Exception){return 11;}
+    }
+    void HideChat(object sender,RoutedEventArgs e)=>Dismiss();
+    void TogglePin(object sender,RoutedEventArgs e){state.Pinned=!state.Pinned;ApplyStyle();Remember();}
+    void ToggleTheme(object sender,RoutedEventArgs e){state.Light=!state.Light;ApplyStyle();Remember();}
+    void UseEdge(object sender,RoutedEventArgs e)=>edge();
+    void NewChat(object sender,RoutedEventArgs e){web?.CoreWebView2?.Navigate(Home);}
+    void More(object sender,RoutedEventArgs e){
+        var menu=new ContextMenu{PlacementTarget=(Button)sender,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom};
+        void Item(string label,Action action){
+            var item=new MenuItem{Header=label};item.Click+=delegate{action();};menu.Items.Add(item);
+        }
+        Item("Use my Edge window",edge);
+        Item("Keyboard shortcuts…",settings);
+        Item("Reload ChatGPT",()=>{
+            if(web!=null){Body.Children.Remove(web);web.Dispose();}
+            StartBrowser();
+        });
+        Item("Reset size and position",()=>{
+            WindowState=WindowState.Normal;
+            var r=SystemParameters.WorkArea;Width=560;Height=700;Left=r.Left+(r.Width-Width)/2;Top=r.Top+(r.Height-Height)/2;
+            EnsureVisible();Remember();
+        });
+        menu.IsOpen=true;
+    }
+}

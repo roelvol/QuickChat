@@ -5,3 +5,8 @@ backups/
 .vs/
 obj/
 settings/*.ini
+WebView2/
+*.WebView2/
+window.json
+settings.ini
+*.log.old
