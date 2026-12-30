@@ -1,11 +1,11 @@
 ﻿<div align="center">
   <img src="docs/icon.png" width="72" alt="">
   <h1>Quick Chat</h1>
-  <p>Press <kbd>Alt</kbd> + <kbd>Enter</kbd> to open ChatGPT. Press it again to hide it.</p>
+  <p>Press <kbd>Alt</kbd> + <kbd>Space</kbd> to open ChatGPT. Press it again to hide it.</p>
 
 [Windows installer](https://github.com/roelvol/QuickChat/releases/latest/download/QuickChat-Setup.exe) · [Standalone executable](https://github.com/roelvol/QuickChat/releases/latest/download/QuickChat.exe) · [Release notes](CHANGELOG.md)
 
-[![Windows checks](https://github.com/roelvol/QuickChat/actions/workflows/windows.yml/badge.svg)](https://github.com/roelvol/QuickChat/actions/workflows/windows.yml) [![License](https://img.shields.io/badge/license-MIT-14624d)](LICENSE)
+[![Windows checks](https://github.com/roelvol/QuickChat/actions/workflows/windows.yml/badge.svg)](https://github.com/roelvol/QuickChat/actions/workflows/windows.yml) [![License](https://img.shields.io/badge/license-MIT-2751F4)](LICENSE)
 </div>
 
 Quick Chat is an independent, open-source Windows utility. It keeps ChatGPT in a small resizable window and uses your ChatGPT account. No API key is required.
