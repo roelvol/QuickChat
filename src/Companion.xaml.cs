@@ -93,7 +93,7 @@ public partial class Companion : Window
         }
         state.Write();
     }
-    internal void Dismiss() { StopFade(); Remember(); Hide(); }
+    internal void Dismiss() { CancelPaste(); StopFade(); Remember(); Hide(); }
     internal void Reveal()
     {
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
@@ -120,7 +120,6 @@ public partial class Companion : Window
         Pin.Content = Topmost ? "\uE77A" : "\uE718";
         Pin.ToolTip = Topmost ? "Stop keeping on top" : "Keep on top";
         Pin.Background = Topmost ? new SolidColorBrush(Color.FromArgb(95, 50, 189, 147)) : Brushes.Transparent;
-        Theme.Content = state.Light ? "\uE708" : "\uE706";
         ApplyAccent();
         Foreground = state.Light ? Brushes.Black : Brushes.WhiteSmoke;
         Background = state.Light ? Brushes.White : new SolidColorBrush(Color.FromRgb(32, 33, 35));
@@ -164,7 +163,6 @@ public partial class Companion : Window
                 DefaultBackgroundColor = state.Light ? System.Drawing.Color.White : System.Drawing.Color.FromArgb(32, 33, 35)
             };
             Body.Children.Insert(0, web);
-            if (review != null) web.Visibility = Visibility.Hidden;
             await web.EnsureCoreWebView2Async();
             if (exiting) return;
             var core = web.CoreWebView2;
@@ -222,9 +220,11 @@ public partial class Companion : Window
     void UseEdge(object sender, RoutedEventArgs e) => edge();
     void NewChat(object sender, RoutedEventArgs e)
     {
-        if (review == null) web?.CoreWebView2?.Navigate(library.Home);
+        CancelPaste();
+        web?.CoreWebView2?.Navigate(library.Home);
     }
     internal Action<Command> CommandRequested;
+    void OpenSettings(object sender, RoutedEventArgs args) => settings();
     void More(object sender, RoutedEventArgs e)
     {
         var menu = new ContextMenu { PlacementTarget = (Button)sender, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
@@ -232,13 +232,22 @@ public partial class Companion : Window
         {
             var item = new MenuItem { Header = label }; item.Click += delegate { action(); }; menu.Items.Add(item);
         }
-        Item("Use a saved prompt", () => Review(new Draft("")));
+        var prompts = new MenuItem { Header = "Insert prompt" };
+        foreach (var prompt in library.Prompts)
+        {
+            var action = new MenuItem { Header = prompt.Name, InputGestureText = prompt.Key == "Off" ? "" : prompt.Key };
+            action.Click += delegate { Paste(new Draft("", NeedsInput: true), prompt); };
+            prompts.Items.Add(action);
+        }
+        if (prompts.Items.Count > 0) menu.Items.Add(prompts);
+        Item(state.Light ? "Dark theme" : "Light theme", () => ToggleTheme(null, null));
         Item("Capture a region", () => CommandRequested?.Invoke(Command.Region));
-        Item("Preview clipboard", () => CommandRequested?.Invoke(Command.Clipboard));
+        Item("Paste clipboard", () => CommandRequested?.Invoke(Command.Clipboard));
         Item("Use my Edge window", edge);
-        Item("Settings…", settings);
+
         Item("Reload ChatGPT", () =>
         {
+            CancelPaste();
             if (web != null) { Body.Children.Remove(web); web.Dispose(); }
             StartBrowser();
         });

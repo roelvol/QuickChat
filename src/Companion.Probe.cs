@@ -18,38 +18,23 @@ public partial class Companion
             var options = new SettingsWindow(Preferences.Defaults, new bool[12], state, library);
             if (!options.VerifyEditor()) return 26;
             options.Close();
-            Review(new Draft("sample selection"), library.Prompts[0]);
-            if (review.Input.Text.Replace("\r", "") != library.Prompts[0].Render("sample selection")) return 27;
-            CloseReview();
-            Review(new Draft("", NeedsInput: true), library.Prompts[1]);
-            await System.Threading.Tasks.Task.Delay(100);
-            if (review.Add.IsVisible || !review.ManualText.IsVisible) return 28;
-            review.ManualText.Text = "Manual text";
-            review.ContinuePrompt.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
-            if (!review.Input.Text.Contains("Manual text") || !review.Input.Text.Contains("reply")) return 29;
-            CloseReview();
-            var sample = new Draft("Quick Chat test draft");
-            Review(sample);
-            if (review == null || web.IsVisible) return 12;
-            if (!IsChat(web.Source)) return 20;
-            if (await browser.ExecuteScriptAsync("location.origin === 'https://chatgpt.com'") != "true") return 21;
             await System.Threading.Tasks.Task.Delay(350);
-            if (!await InsertDraft(sample)) return 13;
-            CloseReview();
-            if (await browser.ExecuteScriptAsync("[...document.querySelectorAll('#prompt-textarea,#mobile-composer-prompt')].some(e=>(e.value||e.innerText||'').includes('Quick Chat test draft'))") != "true") return 14;
+            const string text = "document.querySelector('#prompt-textarea,#mobile-composer-prompt')";
+            var sample = Prepare(new Draft("sample selection"), library.Prompts[0]);
+            if (!await InsertDraft(sample, pasteGeneration)) return 13;
+            await System.Threading.Tasks.Task.Delay(200);
+            if (await browser.ExecuteScriptAsync("(()=>{const e=" + text + ";const t=e.value||e.innerText;return t.includes('professionally')&&t.includes('sample selection')})()") != "true") return 14;
+            if (!await InsertDraft(new Draft("second line"), pasteGeneration)) return 27;
+            if (await browser.ExecuteScriptAsync("(()=>{const e=" + text + ";const t=e.value||e.innerText;return t.includes('sample selection')&&t.includes('second line')})()") != "true") return 28;
+            if (await InsertDraft(new Draft("cancelled"), pasteGeneration - 1)) return 29;
             Width = 1080;
             await System.Threading.Tasks.Task.Delay(1100);
             var wide = new Draft("Wide window test");
-            Review(wide);
-            if (!await InsertDraft(wide)) return 24;
-            CloseReview();
+            if (!await InsertDraft(wide, pasteGeneration)) return 24;
             await System.Threading.Tasks.Task.Delay(300);
             if (await browser.ExecuteScriptAsync("[...document.querySelectorAll('#prompt-textarea,#mobile-composer-prompt')].some(e=>(e.value||e.innerText||'').includes('Wide window test'))") != "true") return 25;
             using var bitmap = new System.Drawing.Bitmap(4, 4);
             var image = Draft.FromImage(bitmap);
-            Review(image);
-            if (review == null) return 15;
-            CloseReview();
             // Exercise paste handling on an isolated local receiver. Never upload a probe file.
             string fixture = """
                 (function(){

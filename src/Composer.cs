@@ -7,42 +7,63 @@ namespace FullBright;
 
 public partial class Companion
 {
-    DraftReview review;
+    int pasteGeneration;
+    void CancelPaste()
+    {
+        pasteGeneration++;
+        Caption.Text = "Quick Chat";
+    }
     internal void RunCommand(Command command)
     {
         if (command == Command.Pin) TogglePin(null, null);
-        if (command == Command.NewChat && review == null) NewChat(null, null);
+        if (command == Command.NewChat) NewChat(null, null);
     }
-    internal void Review(Draft draft, SavedPrompt prompt = null)
+    internal static Draft Prepare(Draft draft, SavedPrompt prompt)
     {
-        if (review != null)
+        if (prompt == null) return draft;
+        return draft with { Text = prompt.Render(draft.Text) };
+    }
+    internal async void Paste(Draft draft, SavedPrompt prompt = null)
+    {
+        int request = ++pasteGeneration;
+        Caption.Text = "Quick Chat";
+        bool done = false;
+        try
         {
-            if (!review.IsEnabled || MessageBox.Show(this, "Replace your current preview?", "Quick Chat", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
-            CloseReview();
+            done = await InsertDraft(Prepare(draft, prompt), request);
         }
-        review = new DraftReview(draft, InsertDraft, CloseReview, library, prompt);
-        if (web != null) web.Visibility = Visibility.Hidden;
-        Body.Children.Add(review);
-        review.Focus();
-    }
-    void CloseReview()
-    {
-        if (review == null) return;
-        Body.Children.Remove(review);
-        review = null;
-        if (web != null && web.Visibility != Visibility.Collapsed)
+        catch (Exception ex) { Preferences.Log("Paste failed " + ex.GetType().Name); }
+        if (request != pasteGeneration || exiting) return;
+        if (!done || draft.NeedsInput)
         {
-            web.Visibility = Visibility.Visible;
-            web.Focus();
+            Caption.Text = done ? "Paste here · Ctrl+V" : draft.Png == null ? "Check chat · Ctrl+V" : "Check attachment";
+            await Task.Delay(4000);
+            if (request == pasteGeneration && !exiting) Caption.Text = "Quick Chat";
         }
     }
     internal static bool IsChat(Uri uri) => uri != null && Allowed(uri) && uri.IdnHost == "chatgpt.com";
-    async Task<bool> InsertDraft(Draft draft)
+    async Task<bool> InsertDraft(Draft draft, int request)
     {
-        var core = web?.CoreWebView2;
-        if (core == null || !IsChat(web.Source) || exiting || !IsVisible) return false;
-        // Never send keys or submit. Check the live origin again after crossing the browser boundary.
-        return await core.ExecuteScriptAsync(ComposerScript(draft)) == "true";
+        // Wait only for readiness. Never replay a paste that may already have reached the page.
+        const string ready = """
+            (() => {
+              const el=document.querySelector('#prompt-textarea,#mobile-composer-prompt');
+              return !!el && el.getClientRects().length>0 && !el.disabled && !el.readOnly;
+            })()
+            """;
+        for (int i = 0; i < 80; i++)
+        {
+            if (request != pasteGeneration || exiting || !IsVisible || Hiding) return false;
+            var core = web?.CoreWebView2;
+            if (core != null && IsChat(web.Source) && await core.ExecuteScriptAsync(ready) == "true")
+            {
+                if (request != pasteGeneration || exiting || Hiding || !IsVisible || core != web.CoreWebView2 || !IsChat(web.Source)) return false;
+                if (!probe) web.Focus();
+                return await core.ExecuteScriptAsync(ComposerScript(draft)) == "true";
+            }
+            await Task.Delay(150);
+        }
+        return false;
     }
     internal static string ComposerScript(Draft draft)
     {
@@ -70,6 +91,7 @@ public partial class Companion
               Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(el,next);
               el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:text}));
               if(el.value!==next)return false;
+              el.setSelectionRange(next.length,next.length);
             }
           }
           if(png){

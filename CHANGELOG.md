@@ -1,5 +1,11 @@
 ﻿# Changelog
 
+## [0.6.1](https://github.com/roelvol/QuickChat/compare/v0.6...v0.6.1)
+
+- Removed the separate review form. Shortcuts now put content in the ChatGPT composer without pressing Send. Images may begin uploading immediately.
+- Preserved existing drafts and added a brief readiness wait for a newly opened window.
+- Reduced the title bar and moved shortcut preferences into a compact settings dialog.
+
 ## [0.6](https://github.com/roelvol/QuickChat/compare/v0.5...v0.6)
 
 - Added a local library for 32 prompts, five default selection shortcuts, and right-click actions in native chat and draft text.

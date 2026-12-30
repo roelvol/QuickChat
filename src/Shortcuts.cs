@@ -32,7 +32,7 @@ partial class QuickChat
             active[i] = RegisterHotKey(Handle, i + 1, Preferences.Mods(key), Preferences.Key(key));
             if (!active[i]) { failed.Add(key); Preferences.Log("Unavailable shortcut " + key); }
         }
-        tray.Text = "Quick Chat 0.6  " + string.Join("  ", requested.Take(2).Where((key, i) => active[i]));
+        tray.Text = "Quick Chat 0.6.1  " + string.Join("  ", requested.Take(2).Where((key, i) => active[i]));
         return failed.ToArray();
     }
     SettingsWindow editor;

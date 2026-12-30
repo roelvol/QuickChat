@@ -18,7 +18,7 @@ internal partial class SettingsWindow : Window
     internal SettingsWindow(string[] keys, bool[] active, Placement state, Workflows library)
     {
         InitializeComponent();
-        string[] labels = ["Toggle chat", "Alternate toggle", "Ask about selection", "Capture a region", "Clipboard preview", "New chat", "Always on top"];
+        string[] labels = ["Toggle chat", "Alternate toggle", "Ask about selection", "Capture a region", "Paste clipboard", "New chat", "Always on top"];
         for (int i = 0; i < keys.Length; i++)
         {
             var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };

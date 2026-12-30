@@ -6,7 +6,7 @@ A Windows companion for ChatGPT with a resizable WPF window and a WebView2 brows
 
 ## Prompt library
 
-Select text in a supported Windows app and use a shortcut below. Review or edit the resulting draft before choosing **Add to ChatGPT**. Quick Chat never sends the message for you.
+Select text in a supported Windows app and use a shortcut below. The shortcut appends your prompt and selection directly to the ChatGPT message box. Edit the draft there and press Send yourself.
 
 | Default keys | Local prompt |
 | --- | --- |
@@ -16,36 +16,36 @@ Select text in a supported Windows app and use a shortcut below. Review or edit 
 | Ctrl+Alt+C | Review code |
 | Ctrl+Alt+F | Fix grammar |
 
-Open **More → Settings → Prompts** to create, edit, reorder, remove or reassign up to 32 prompts. Use `{text}` once to position a selection. Without it, the selection follows the instructions. Choose **Off** to free a shortcut, including combinations used for AltGr input on some keyboards.
+Open **Settings → Prompts** to create, edit, reorder, remove or reassign up to 32 prompts. Use `{text}` once to position a selection. Without it, the selection follows the instructions. Choose **Off** to free a shortcut, including combinations used for AltGr input on some keyboards.
 
-Right-click selected text on the native ChatGPT page or in a draft preview to apply prompts. Other apps retain their own right-click menus. **More → Use a saved prompt** opens a blank preview. If an app doesn’t expose the selection, paste source text into the local prompt preview. Alternatively, copy text, press Ctrl+Alt+V, choose a prompt and click **Apply**.
+Right-click selected text on the native ChatGPT page to paste it or apply a prompt. **More → Insert prompt** inserts a saved instruction. If a Windows app doesn’t expose the selection, Quick Chat focuses the composer with the instruction ready. Paste the missing text there with Ctrl+V. Quick Chat reads the clipboard only when you use the clipboard command.
 
 In **Settings → Window**, choose an accent, theme and optional model ID. A model ID adds a model query parameter to new ChatGPT links. Support depends on ChatGPT and your account. Verify the model in ChatGPT, or leave this blank to use its default.
 
-**Backup & updates** exports prompts in plain text, shortcut mappings, model and appearance preferences. Keep backups private. Import stages changes for review until you save. Sign-in data, chats, drafts, monitor position and Windows startup are excluded. The update button queries the latest public GitHub tags only when requested. It never installs code.
+**Backup** exports prompts in plain text, shortcut mappings, model and appearance preferences. Keep backups private. Import stages changes for review until you save. Sign-in data, chats, drafts, monitor position and Windows startup are excluded. The update button queries the latest public GitHub tags only when requested. It never installs code.
 
-## Shortcuts and previews
+## Shortcuts
 
 | Default keys | Action |
 | --- | --- |
 | Alt+Enter or Alt+Space | Show or hide the current window |
-| Ctrl+Alt+Q | Preview selected text from the focused app |
+| Ctrl+Alt+Q | Paste selected text from the focused app |
 | Ctrl+Alt+S | Drag to capture a region. Escape cancels. |
-| Ctrl+Alt+V | Preview clipboard text or an image |
+| Ctrl+Alt+V | Paste clipboard text or an image |
 | Ctrl+Alt+N | Open a fresh chat |
 | Ctrl+Alt+P | Toggle always on top |
 | Esc | Hide the native panel when it receives the key |
 
-These productivity commands use the native window. **More → Settings** lets you change or release global shortcuts, enable sign-in launch, adjust opacity, switch fades on or off and choose whether the window follows the pointer across monitors. If a shortcut is unavailable, choose an unused combination.
+These productivity commands use the native window. **Settings** lets you change or release global shortcuts, enable sign-in launch, adjust opacity, switch fades on or off and choose whether the window follows the pointer across monitors. If a shortcut is unavailable, choose an unused combination.
 
-Quick Chat reads the selection only on request, using the focused control's Windows accessibility support. It skips password fields. If the app does not expose a selection, copy it yourself and use the clipboard shortcut. Screenshots are taken only after you choose a rectangle. Preview limits are 100,000 characters, 16 megapixels and 8 MB of PNG data.
+Quick Chat reads the selection only on request, using the focused control's Windows accessibility support. It skips password fields. If the app does not expose a selection, copy it yourself and use the clipboard shortcut. Screenshots are taken only after you choose a rectangle. Capture limits are 100,000 characters, 16 megapixels and 8 MB of PNG data.
 
-Edit the preview or choose **Rewrite**, **Summarise**, **Translate** (English by default) or **Explain**. The preview stays in memory. **Add to ChatGPT** places text in the composer and may immediately upload an image to ChatGPT. Review attachments there before sending. Quick Chat never presses Send. If a website change prevents insertion, check the chat before retrying and use Copy to paste manually. For an image with a caption, Copy copies the image alone.
+**Direct paste shares content with ChatGPT.** Selected text and prompts go straight into the composer. Images can upload immediately after you finish selecting a region or use the clipboard shortcut. Press Escape before releasing the mouse to cancel a capture. Quick Chat never presses Send. Check the composer and attachments before retrying a failed paste.
 
 ## Using the window
 
 - Drag the title bar to move, drag an edge to resize and use the pin to stay above other windows. The app remembers the position, size, pin and color preference.
-- **+** starts a fresh chat. The sun or moon changes the window theme and browser color preference. ChatGPT's own appearance setting can override the page color.
+- **+** starts a fresh chat. The theme option under **More** changes the window theme and browser color preference. ChatGPT's own appearance setting can override the page color.
 - **×** hides the panel. Escape also hides it when the window receives the key. Right-click the tray icon for shortcut preferences or to exit.
 - **More → Use my Edge window** switches to the older Edge app window. Use **Use native window** in the tray menu to switch back. Launch arguments --native and --edge also select these modes.
 

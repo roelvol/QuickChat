@@ -249,7 +249,7 @@ partial class QuickChat : Form
                 q.tray.Visible = true;
                 try
                 {
-                    Preferences.Log("Starting 0.6");
+                    Preferences.Log("Starting 0.6.1");
                     q.Recover(Array.IndexOf(args, "--migrate") >= 0);
                     var keys = Preferences.Load();
                     if (q.Bind(keys, FullBright.Workflows.Load(keys)).Length > 0) q.tray.ShowBalloonTip(5000, "Quick Chat", "A shortcut is in use. Right-click this icon to change it.", ToolTipIcon.Warning);

@@ -21,6 +21,15 @@ partial class QuickChat
         }
     }
 
+    static async System.Threading.Tasks.Task<Draft> SelectionOrFocus()
+    {
+        try { return await DraftCapture.Selection(); }
+        catch (Exception e) when (e is TimeoutException or System.Windows.Automation.ElementNotAvailableException or System.Runtime.InteropServices.COMException)
+        {
+            return new Draft("", NeedsInput: true);
+        }
+    }
+
     async void DispatchCommand(Command command, SavedPrompt prompt = null)
     {
         if (busy || editor != null) return;
@@ -36,19 +45,19 @@ partial class QuickChat
             }
             Draft draft = command switch
             {
-                Command.Selection => await DraftCapture.Selection(),
+                Command.Selection => await SelectionOrFocus(),
                 Command.Clipboard => DraftCapture.FromClipboard(),
                 Command.Region => await CaptureWithoutPanel(),
                 _ => null
             };
             if (draft == null || IsDisposed) return;
             Choose(false);
-            if (panel?.IsVisible == true) panel.Review(draft, prompt);
+            if (panel?.IsVisible == true) panel.Paste(draft, prompt);
         }
         catch (Exception ex)
         {
             Preferences.Log("Capture failed " + ex.GetType().Name);
-            string hint = command == Command.Selection ? "This app may not expose selected text. Try copying it and using Clipboard preview." : "Try a smaller image or copy the text again.";
+            string hint = command == Command.Selection ? "This app may not expose selected text. Try copying it and using Ctrl+Alt+V." : "Try a smaller image or copy the text again.";
             if (ex is CaptureException) hint = ex.Message;
             tray.ShowBalloonTip(4500, "Quick Chat", hint, ToolTipIcon.Info);
         }

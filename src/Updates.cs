@@ -19,7 +19,7 @@ internal static class Updates
     internal static async Task<string> Check()
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/repos/roelvol/QuickChat/tags?per_page=100");
-        request.Headers.UserAgent.ParseAdd("FullBright-QuickChat/0.6");
+        request.Headers.UserAgent.ParseAdd("FullBright-QuickChat/0.6.1");
         using var response = await Client.SendAsync(request);
         response.EnsureSuccessStatusCode();
         var latest = Latest(await response.Content.ReadAsStringAsync());

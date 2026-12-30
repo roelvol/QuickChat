@@ -10,7 +10,6 @@ public partial class Companion
     {
         library = next;
         ApplyStyle();
-        review?.SetLibrary(next);
     }
     void ApplyAccent()
     {
@@ -28,7 +27,7 @@ public partial class Companion
     }
     void SelectionMenu(object sender, CoreWebView2ContextMenuRequestedEventArgs args)
     {
-        if (sender is not CoreWebView2 core || !IsChat(web.Source) || !args.ContextMenuTarget.HasSelection || review != null) return;
+        if (sender is not CoreWebView2 core || !IsChat(web.Source) || !args.ContextMenuTarget.HasSelection) return;
         var selection = args.ContextMenuTarget.SelectionText;
         if (string.IsNullOrWhiteSpace(selection) || selection.Length > Draft.Limit) return;
         var env = core.Environment;
@@ -38,11 +37,13 @@ public partial class Companion
             var action = env.CreateContextMenuItem(name.Replace("&", "&&"), null, CoreWebView2ContextMenuItemKind.Command);
             action.CustomItemSelected += (_, _) => Dispatcher.BeginInvoke(new Action(() =>
             {
-                if (!exiting && IsVisible && IsChat(web.Source)) Review(new Draft(selection), prompt);
+                if (!exiting && IsVisible && IsChat(web.Source)) Paste(new Draft(selection), prompt);
             }));
             group.Children.Add(action);
         }
-        Add("Review selection", null);
+        Add("Paste selection", null);
+        Add("Summarise", new("Summarise", "Summarise this in concise bullet points."));
+        Add("Explain", new("Explain", "Explain this in plain language."));
         foreach (var prompt in library.Prompts) Add(prompt.Name, prompt);
         args.MenuItems.Insert(0, group);
     }
