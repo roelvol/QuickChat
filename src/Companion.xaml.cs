@@ -46,7 +46,7 @@ internal sealed class Placement
 
 public partial class Companion : Window
 {
-    const string Home = "https://chatgpt.com/";
+    Workflows library = Workflows.BuiltIn(Preferences.Defaults);
     readonly Placement state;
     readonly Action edge, settings;
     readonly string profile;
@@ -121,7 +121,7 @@ public partial class Companion : Window
         Pin.ToolTip = Topmost ? "Stop keeping on top" : "Keep on top";
         Pin.Background = Topmost ? new SolidColorBrush(Color.FromArgb(95, 50, 189, 147)) : Brushes.Transparent;
         Theme.Content = state.Light ? "\uE708" : "\uE706";
-        Header.Background = new SolidColorBrush(state.Light ? Color.FromRgb(235, 244, 241) : Color.FromRgb(22, 35, 36));
+        ApplyAccent();
         Foreground = state.Light ? Brushes.Black : Brushes.WhiteSmoke;
         Background = state.Light ? Brushes.White : new SolidColorBrush(Color.FromRgb(32, 33, 35));
         if (web?.CoreWebView2 != null)
@@ -168,6 +168,7 @@ public partial class Companion : Window
             await web.EnsureCoreWebView2Async();
             if (exiting) return;
             var core = web.CoreWebView2;
+            core.ContextMenuRequested += SelectionMenu;
             core.Settings.IsWebMessageEnabled = false;
             core.Settings.AreHostObjectsAllowed = false;
             core.NavigationStarting += (_, e) =>
@@ -211,7 +212,7 @@ public partial class Companion : Window
                 }
             };
             web.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; HideAnimated(); } };
-            ApplyStyle(); core.Navigate(Home);
+            ApplyStyle(); core.Navigate(library.Home);
         }
         catch (Exception ex) { Failure(ex.GetType().Name); }
     }
@@ -221,7 +222,7 @@ public partial class Companion : Window
     void UseEdge(object sender, RoutedEventArgs e) => edge();
     void NewChat(object sender, RoutedEventArgs e)
     {
-        if (review == null) web?.CoreWebView2?.Navigate(Home);
+        if (review == null) web?.CoreWebView2?.Navigate(library.Home);
     }
     internal Action<Command> CommandRequested;
     void More(object sender, RoutedEventArgs e)
@@ -231,6 +232,7 @@ public partial class Companion : Window
         {
             var item = new MenuItem { Header = label }; item.Click += delegate { action(); }; menu.Items.Add(item);
         }
+        Item("Use a saved prompt", () => Review(new Draft("")));
         Item("Capture a region", () => CommandRequested?.Invoke(Command.Region));
         Item("Preview clipboard", () => CommandRequested?.Invoke(Command.Clipboard));
         Item("Use my Edge window", edge);

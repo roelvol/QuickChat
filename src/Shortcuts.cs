@@ -7,7 +7,8 @@ using FullBright;
 partial class QuickChat
 {
     string[] shortcuts;
-    readonly bool[] active = new bool[Preferences.Defaults.Length];
+    bool[] active = [];
+    Workflows library;
     void ReleaseKeys()
     {
         for (int i = 0; i < active.Length; i++)
@@ -16,10 +17,13 @@ partial class QuickChat
             active[i] = false;
         }
     }
-    string[] Bind(string[] requested)
+    string[] Bind(string[] keys, Workflows workflows)
     {
         ReleaseKeys();
-        shortcuts = requested;
+        shortcuts = keys;
+        library = workflows;
+        string[] requested = library.AllKeys(keys);
+        active = new bool[requested.Length];
         var failed = new List<string>();
         for (int i = 0; i < active.Length; i++)
         {
@@ -28,39 +32,51 @@ partial class QuickChat
             active[i] = RegisterHotKey(Handle, i + 1, Preferences.Mods(key), Preferences.Key(key));
             if (!active[i]) { failed.Add(key); Preferences.Log("Unavailable shortcut " + key); }
         }
-        tray.Text = "Quick Chat 0.5  " + string.Join("  ", requested.Take(2).Where((key, i) => active[i]));
+        tray.Text = "Quick Chat 0.6  " + string.Join("  ", requested.Take(2).Where((key, i) => active[i]));
         return failed.ToArray();
     }
     SettingsWindow editor;
     void EditSettings()
     {
         if (editor != null) { editor.Activate(); return; }
-        editor = new SettingsWindow(shortcuts, active, state);
-        editor.Apply = (keys, opacity, animations, follow, start) =>
-        {
-            var previous = shortcuts;
-            var failed = Bind(keys);
-            if (failed.Length > 0) { Bind(previous); return "Already in use: " + string.Join(", ", failed); }
-            try
-            {
-                Preferences.Save(keys);
-                LoginShortcut.Set(start);
-                state.Opacity = opacity;
-                state.Animate = animations;
-                state.FollowMouse = follow;
-                state.Write();
-                panel?.RefreshAppearance();
-                return null;
-            }
-            catch (Exception ex)
-            {
-                Bind(previous);
-                try { Preferences.Save(previous); } catch (Exception failure) { Preferences.Log(failure.GetType().Name); }
-                Preferences.Log("Save settings " + ex.GetType().Name);
-                return "Could not save your settings. Check the installed shortcut and try again.";
-            }
-        };
+        editor = new SettingsWindow(shortcuts, active, state, library);
+        editor.Apply = SaveSettings;
         try { editor.ShowDialog(); } finally { editor = null; }
+    }
+    string SaveSettings(SettingsBackup next, bool start)
+    {
+        var previous = shortcuts;
+        var oldLibrary = library;
+        bool oldLogin = LoginShortcut.Enabled;
+        string[] failed = Bind(next.Keys, next.Library);
+        if (failed.Length > 0)
+        {
+            Bind(previous, oldLibrary);
+            return "In use elsewhere: " + string.Join(", ", failed) + ". Choose Off or a different shortcut.";
+        }
+        try
+        {
+            LoginShortcut.Set(start);
+            Preferences.Save(next.Keys);
+            next.Library.Save(next.Keys);
+        }
+        catch (Exception ex)
+        {
+            Bind(previous, oldLibrary);
+            try { LoginShortcut.Set(oldLogin); Preferences.Save(previous); oldLibrary.Save(previous); }
+            catch (Exception failure) { Preferences.Log("Settings rollback " + failure.GetType().Name); }
+            Preferences.Log("Save settings " + ex.GetType().Name);
+            return "Could not save your settings. Check the installed shortcut and try again.";
+        }
+        state.Opacity = next.Opacity;
+        state.Animate = next.Animate;
+        state.FollowMouse = next.FollowMouse;
+        state.Light = next.Light;
+        state.Pinned = next.Pinned;
+        state.Write();
+        panel?.SetLibrary(library);
+        panel?.RefreshAppearance();
+        return null;
     }
 }
 

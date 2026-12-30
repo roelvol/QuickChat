@@ -17,6 +17,10 @@
     <Image Name="Picture" MaxHeight="240" Stretch="Uniform"/>
    </Border>
    <WrapPanel Name="Actions" Margin="0,0,0,8"/>
+   <DockPanel Margin="0,0,0,10">
+    <Button DockPanel.Dock="Right" Name="UsePrompt" Content="Apply" Click="ApplyPrompt" Margin="8,0,0,0"/>
+    <ComboBox Name="PromptPicker" DisplayMemberPath="Name" AutomationProperties.Name="Saved prompts" Height="32" VerticalContentAlignment="Center"/>
+   </DockPanel>
    <TextBox Name="Input" MinHeight="130" MaxHeight="300" Padding="10" VerticalScrollBarVisibility="Auto"
     TextWrapping="Wrap" AcceptsReturn="True" BorderBrush="#A4BAB4" AutomationProperties.Name="Draft"/>
    <TextBlock Name="Error" Foreground="#99382B" TextWrapping="Wrap" Margin="0,8"/>

@@ -39,7 +39,7 @@
   <Border x:Name="Header" Padding="12,0,8,0">
    <DockPanel LastChildFill="False">
     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-     <Border Background="#67F1BC" Width="25" Height="25" CornerRadius="8">
+     <Border Name="Badge" Background="#67F1BC" Width="25" Height="25" CornerRadius="8">
       <Path Data="M15,3 L6,14 H12 L10,22 L20,10 H14 Z" Fill="#113B36"/>
      </Border>
      <TextBlock Text="Quick Chat" FontSize="14" FontWeight="SemiBold" Margin="9,0,0,0" VerticalAlignment="Center"/>

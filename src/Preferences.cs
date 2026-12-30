@@ -11,7 +11,8 @@ internal static class Preferences
     internal static readonly string FileName = Path.Combine(Folder, "settings.ini");
     internal static readonly string LogName = Path.Combine(Folder, "QuickChat.log");
     internal static readonly string[] Defaults = ["Alt+Space", "Alt+Enter", "Ctrl+Alt+Q", "Ctrl+Alt+S", "Ctrl+Alt+V", "Ctrl+Alt+N", "Ctrl+Alt+P"];
-    internal static readonly string[] Choices = ["Off", .. Defaults, "Ctrl+Alt+Space", "Ctrl+Shift+Space", "Alt+Q", "Ctrl+Alt+W", "Ctrl+Alt+D", "Ctrl+Alt+G", "Ctrl+Alt+J", "Ctrl+Alt+K"];
+    internal static readonly string[] Choices = ["Off", "Alt+Space","Alt+Enter","Ctrl+Alt+Space","Ctrl+Shift+Space","Alt+Q",
+        .. Enumerable.Range('A',26).Select(c=>"Ctrl+Alt+"+(char)c)];
     internal static bool Valid(params string[] keys)
     {
         var assigned = keys.Where(x => x != "Off").ToArray();

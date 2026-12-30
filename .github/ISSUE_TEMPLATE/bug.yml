@@ -1,0 +1,29 @@
+﻿name: Bug report
+description: Report a repeatable Quick Chat problem
+body:
+  - type: markdown
+    attributes:
+      value: This is public. Omit private prompts, chat text, account details, screenshots with personal data and settings backups.
+  - type: input
+    id: version
+    attributes:
+      label: Quick Chat version and Windows version
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Window mode
+      options: [Native, Edge, Both, Unknown]
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce using sample text
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual results
+    validations:
+      required: true

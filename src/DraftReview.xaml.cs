@@ -21,7 +21,25 @@ internal partial class DraftReview : UserControl
         "Explain" => "Explain " + (image ? "this image" : "this text") + " in plain language.",
         _ => ""
     };
-    internal DraftReview(Draft draft, Func<Draft, Task<bool>> insert, Action close)
+    string lastTemplate;
+    internal void SetLibrary(Workflows library)
+    {
+        PromptPicker.ItemsSource = library.Prompts;
+        PromptPicker.SelectedIndex = 0;
+        UsePrompt.IsEnabled = library.Prompts.Count != 0;
+    }
+    void ApplyPrompt(object sender, RoutedEventArgs args)
+    {
+        if (PromptPicker.SelectedItem is SavedPrompt prompt) ReplaceDraft(prompt.Render(draft.Text));
+    }
+    void ReplaceDraft(string text)
+    {
+        if (Input.Text != lastTemplate && MessageBox.Show("Replace the edited draft with this action?", "Quick Chat", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+        Input.Text = text;
+        lastTemplate = Input.Text;
+        Input.Focus();
+    }
+    internal DraftReview(Draft draft, Func<Draft, Task<bool>> insert, Action close, Workflows library, SavedPrompt prompt)
     {
         InitializeComponent();
         this.draft = draft; this.insert = insert; this.close = close;
@@ -34,21 +52,40 @@ internal partial class DraftReview : UserControl
             image.Freeze(); Picture.Source = image;
         }
         else ImageFrame.Visibility = Visibility.Collapsed;
-        Input.Text = draft.Text;
-        string lastTemplate = draft.Text;
+        SetLibrary(library);
+        if (prompt != null) PromptPicker.SelectedItem = prompt;
+        Input.Text = prompt?.Render(draft.Text) ?? draft.Text;
+        lastTemplate = Input.Text;
+        Input.ContextMenu = BuildContextMenu();
         foreach (var task in Tasks)
         {
             var button = new Button { Content = task };
             button.Click += delegate
             {
-                if (Input.Text != lastTemplate && MessageBox.Show("Replace the edited draft with this action?", "Quick Chat", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
                 string prefix = Prompt(task, draft.Png != null);
-                Input.Text = prefix.Length == 0 ? draft.Text : prefix + (draft.Text.Length == 0 ? "" : "\n\n" + draft.Text);
-                lastTemplate = Input.Text;
-                Input.Focus();
+                ReplaceDraft(prefix.Length == 0 ? draft.Text : prefix + (draft.Text.Length == 0 ? "" : "\n\n" + draft.Text));
             };
             Actions.Children.Add(button);
         }
+    }
+    ContextMenu BuildContextMenu()
+    {
+        var menu = new ContextMenu();
+        menu.Opened += delegate
+        {
+            menu.Items.Clear();
+            foreach (var command in new[] { System.Windows.Input.ApplicationCommands.Cut, System.Windows.Input.ApplicationCommands.Copy, System.Windows.Input.ApplicationCommands.Paste })
+                menu.Items.Add(new MenuItem { Header = command.Text, Command = command, CommandTarget = Input });
+            if (Input.SelectionLength == 0) return;
+            menu.Items.Add(new Separator());
+            foreach (SavedPrompt action in PromptPicker.Items)
+            {
+                var item = new MenuItem { Header = action.Name };
+                item.Click += delegate { Input.SelectedText = action.Render(Input.SelectedText); };
+                menu.Items.Add(item);
+            }
+        };
+        return menu;
     }
     void CopyDraft(object sender, RoutedEventArgs e)
     {

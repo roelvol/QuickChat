@@ -1,0 +1,16 @@
+﻿name: Feature request
+description: Suggest an improvement for a specific workflow
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Use an example without private information.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would a successful result look like?
+    validations:
+      required: true

@@ -13,14 +13,14 @@ public partial class Companion
         if (command == Command.Pin) TogglePin(null, null);
         if (command == Command.NewChat && review == null) NewChat(null, null);
     }
-    internal void Review(Draft draft)
+    internal void Review(Draft draft, SavedPrompt prompt = null)
     {
         if (review != null)
         {
             if (!review.IsEnabled || MessageBox.Show(this, "Replace your current preview?", "Quick Chat", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
             CloseReview();
         }
-        review = new DraftReview(draft, InsertDraft, CloseReview);
+        review = new DraftReview(draft, InsertDraft, CloseReview, library, prompt);
         if (web != null) web.Visibility = Visibility.Hidden;
         Body.Children.Add(review);
         review.Focus();

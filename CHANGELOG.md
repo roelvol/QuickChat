@@ -1,0 +1,24 @@
+﻿# Changelog
+
+## [0.6](https://github.com/roelvol/QuickChat/compare/v0.5...v0.6)
+
+- Added a local library for 32 prompts, five default selection shortcuts, and right-click actions in native chat and draft text.
+- Added four accent colors, a preferred model link for new native chats, and JSON settings import and export.
+- Added an on-demand version check against the public GitHub tags.
+- Added Windows builds, regression checks and issue forms.
+
+## 0.5
+
+- Added local text and screenshot previews, configurable shortcuts, settings, opacity, fades and monitor placement.
+
+## 0.4
+
+- Introduced the native WPF and WebView2 companion with pinning, themes and Edge fallback.
+
+## 0.3
+
+- Added a per-user installer, settings, single-instance protection and recovery for the Edge window.
+
+## 0.2
+
+- Added Alt+Enter to toggle the existing ChatGPT window.

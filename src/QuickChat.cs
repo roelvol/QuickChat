@@ -107,7 +107,8 @@ partial class QuickChat : Form
             if (panel == null)
             {
                 panel = new FullBright.Companion(state, () => Choose(true), EditSettings);
-                panel.CommandRequested = DispatchCommand;
+                panel.SetLibrary(library);
+                panel.CommandRequested = command => DispatchCommand(command);
                 System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(panel);
             }
             panel.Reveal();
@@ -197,7 +198,11 @@ partial class QuickChat : Form
         if (tray != null && m.Msg == 0x312)
         {
             int index = m.WParam.ToInt32() - 1;
-            if (index >= 0 && index < active.Length && active[index]) DispatchCommand((Command)index);
+            if (index >= 0 && index < active.Length && active[index])
+            {
+                if (index < shortcuts.Length) DispatchCommand((Command)index);
+                else DispatchCommand(Command.Selection, library.Prompts[index - shortcuts.Length]);
+            }
             return;
         }
         base.WndProc(ref m);
@@ -244,9 +249,10 @@ partial class QuickChat : Form
                 q.tray.Visible = true;
                 try
                 {
-                    Preferences.Log("Starting 0.5");
+                    Preferences.Log("Starting 0.6");
                     q.Recover(Array.IndexOf(args, "--migrate") >= 0);
-                    if (q.Bind(Preferences.Load()).Length > 0) q.tray.ShowBalloonTip(5000, "Quick Chat", "A shortcut is in use. Right-click this icon to change it.", ToolTipIcon.Warning);
+                    var keys = Preferences.Load();
+                    if (q.Bind(keys, FullBright.Workflows.Load(keys)).Length > 0) q.tray.ShowBalloonTip(5000, "Quick Chat", "A shortcut is in use. Right-click this icon to change it.", ToolTipIcon.Warning);
                     if (request == ToggleMessage) q.Toggle();
                     else if (request != 0) q.Choose(request == EdgeMessage);
                     Application.Run();

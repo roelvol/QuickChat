@@ -7,5 +7,5 @@ function Test-QuickChat([string]$option){
     if($p.ExitCode -ne 0){throw "$option failed, code $($p.ExitCode)"}
 }
 Test-QuickChat '--self-test'
-'29 checks passed'
-if($Probe){Test-QuickChat '--probe';'Compact and wide drafts, preview controls and isolated image paste passed'}
+'46 checks passed'
+if($Probe){Test-QuickChat '--probe';'Prompt editing and preview, compact and wide drafts, preview controls and isolated image paste passed'}

@@ -21,7 +21,7 @@ partial class QuickChat
         }
     }
 
-    async void DispatchCommand(Command command)
+    async void DispatchCommand(Command command, SavedPrompt prompt = null)
     {
         if (busy || editor != null) return;
         if (command is Command.Primary or Command.Secondary) { Toggle(); return; }
@@ -43,7 +43,7 @@ partial class QuickChat
             };
             if (draft == null || IsDisposed) return;
             Choose(false);
-            if (panel?.IsVisible == true) panel.Review(draft);
+            if (panel?.IsVisible == true) panel.Review(draft, prompt);
         }
         catch (Exception ex)
         {

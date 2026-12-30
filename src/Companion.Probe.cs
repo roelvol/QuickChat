@@ -15,8 +15,12 @@ public partial class Companion
             Dismiss(); if (IsVisible) return 9;
             Show();
             if (!IsVisible || web.CoreWebView2 != browser) return 10;
-            var options = new SettingsWindow(Preferences.Defaults, new bool[7], state);
+            var options = new SettingsWindow(Preferences.Defaults, new bool[12], state, library);
+            if (!options.VerifyEditor()) return 26;
             options.Close();
+            Review(new Draft("sample selection"), library.Prompts[0]);
+            if (review.Input.Text.Replace("\r", "") != library.Prompts[0].Render("sample selection")) return 27;
+            CloseReview();
             var sample = new Draft("Quick Chat test draft");
             Review(sample);
             if (review == null || web.IsVisible) return 12;

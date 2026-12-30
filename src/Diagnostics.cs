@@ -6,6 +6,12 @@ internal static class Diagnostics
 {
     internal static int Check()
     {
+        var defaults = Workflows.BuiltIn(Preferences.Defaults);
+        var example = new SettingsBackup(1, Preferences.Defaults, defaults, 85, true, false, true, false);
+        static bool Rejects(SettingsBackup data)
+        {
+            try { data.Checked(); return false; } catch (InvalidDataException) { return true; }
+        }
         bool[] tests ={
             !Preferences.Valid("Off","Off"),!Preferences.Valid("Alt+Enter","Alt+Enter"),
             Preferences.Valid("Alt+Space","Alt+Enter"),Preferences.Valid("Ctrl+Alt+Q","Off"),
@@ -22,7 +28,23 @@ internal static class Diagnostics
             Draft.ValidDimensions(3840,2160),!Draft.ValidDimensions(int.MaxValue,2),
             RegionPicker.Between(new(-2,8),new(-8,1))==new System.Drawing.Rectangle(-8,1,6,7),
             DraftReview.Prompt("Translate",false).Contains("English"),
-            !Companion.ComposerScript(new Draft("</script>")).Contains("</script>")
+            !Companion.ComposerScript(new Draft("</script>")).Contains("</script>"),
+            defaults.Prompts.Count==5,
+            Preferences.Valid(defaults.AllKeys(Preferences.Defaults)),
+            new SavedPrompt("A","Do {text}").Render("hello")=="Do hello",
+            new SavedPrompt("A","Do").Render("hello")=="Do\n\nhello",
+            new SavedPrompt("A","{text}").Render("{text}\n")=="{text}\n",
+            Workflows.BuiltIn(["Ctrl+Alt+R"]).Prompts[0].Key=="Off",
+            SettingsBackup.Import(example.Export()).Export()==example.Export(),
+            Rejects(example with{Library=new([new("A","{text}{text}")])}),
+            Rejects(example with{Library=new([new("A","Prompt","Invalid")])}),
+            Rejects(example with{Schema=99}),Rejects(example with{Opacity=10}),
+            Rejects(example with{Library=defaults with{Model="../other"}}),
+            Rejects(example with{Library=new([new("A","Hello","Alt+Space")])}),
+            Rejects(example with{Library=new([new("A","Hello"),new("a","Other")])}),
+            Rejects(example with{Library=new([new("Name","")])}),
+            (defaults with{Model="example-1"}).Home=="https://chatgpt.com/?model=example-1",
+            Updates.Latest("[{\"name\":\"v0.9\"},{\"name\":\"v0.10\"},{\"name\":\"v2-beta\"}]")==new Version(0,10)
         };
         return Array.IndexOf(tests, false) + 1;
     }

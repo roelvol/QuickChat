@@ -2,6 +2,28 @@
 
 A Windows companion for ChatGPT with a resizable WPF window and a WebView2 browser. Alt+Enter or Alt+Space shows the chat. Press again to hide it while keeping the page open. Quick Chat is an independent utility and does not require an API key.
 
+[Changelog](CHANGELOG.md) · [Report a bug or suggest a feature](https://github.com/roelvol/QuickChat/issues/new/choose) · [Windows checks](https://github.com/roelvol/QuickChat/actions/workflows/windows.yml)
+
+## Prompt library
+
+Select text in a supported Windows app and use a shortcut below. Review or edit the resulting draft before choosing **Add to ChatGPT**. Quick Chat never sends the message for you.
+
+| Default keys | Local prompt |
+| --- | --- |
+| Ctrl+Alt+R | Professional rewrite |
+| Ctrl+Alt+E | Draft a reply |
+| Ctrl+Alt+T | Translate to English |
+| Ctrl+Alt+C | Review code |
+| Ctrl+Alt+F | Fix grammar |
+
+Open **More → Settings → Prompts** to create, edit, reorder, remove or reassign up to 32 prompts. Use `{text}` once to position a selection. Without it, the selection follows the instructions. Choose **Off** to free a shortcut, including combinations used for AltGr input on some keyboards.
+
+Right-click selected text on the native ChatGPT page or in a draft preview to apply prompts. Other apps retain their own right-click menus. **More → Use a saved prompt** opens a blank preview. For apps without accessible selections, copy text and press Ctrl+Alt+V, then choose a prompt and click **Apply**.
+
+In **Settings → Window**, choose an accent, theme and optional model ID. A model ID adds a model query parameter to new ChatGPT links. Support depends on ChatGPT and your account. Verify the model in ChatGPT, or leave this blank to use its default.
+
+**Backup & updates** exports prompts in plain text, shortcut mappings, model and appearance preferences. Keep backups private. Import stages changes for review until you save. Sign-in data, chats, drafts, monitor position and Windows startup are excluded. The update button queries the latest public GitHub tags only when requested. It never installs code.
+
 ## Shortcuts and previews
 
 | Default keys | Action |
@@ -42,9 +64,11 @@ The installer publishes a framework-dependent executable, installs under %LOCALA
 
 - Run .\installer\Install.ps1 -StartAtLogin to start silently at sign-in. Use -DisableStartup to remove that shortcut. Neither switch changes your other settings. Omitting both preserves your choice.
 - Right-click the tray icon and choose **Settings** to change the global shortcuts. Keep at least one active toggle.
-- **Open settings and logs folder** opens the local folder containing settings.ini, window.json, QuickChat.log and the private WebView2 browser profile. Do not share that folder. The app log records lifecycle events, error types and shortcut conflicts. It does not record chat text.
+- **Open settings and logs folder** opens the local folder containing settings.ini, workflows.json, window.json, QuickChat.log and the private WebView2 browser profile. Do not share that folder. The app log records lifecycle events, error types and shortcut conflicts. It does not record chat text.
 
 ## Testing and recovery
+
+GitHub Actions builds on main and pull requests, runs offline regression tests and retains the Windows executable for seven days. The browser test is optional because it contacts ChatGPT.
 
 Run .\tests\Test.ps1 -Probe to also check composer availability, pinning, theming, hiding, restoring, compact and wide unsent drafts and an isolated image-paste receiver in a temporary WebView2 profile. This loads chatgpt.com without sending a message. The normal tests run offline after package restore.
 
