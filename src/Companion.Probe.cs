@@ -1,9 +1,36 @@
 ﻿using System;
+using System.Threading.Tasks;
+using Microsoft.Web.WebView2.Wpf;
 namespace FullBright;
 
 public partial class Companion
 {
-    async System.Threading.Tasks.Task<int> VerifyControls()
+    bool recoveryTestStarted;
+
+    async Task VerifyPage(WebView2 instance)
+    {
+        const string ready = "!!document.querySelector('#prompt-textarea,#mobile-composer-prompt')";
+        for (int i = 0; i < 30; i++)
+        {
+            await Task.Delay(500);
+            if (exiting || instance != web) return;
+            try
+            {
+                if (await instance.CoreWebView2.ExecuteScriptAsync(ready) != "true") continue;
+                if (recoveryTestStarted) { Result?.Invoke(0); return; }
+                int check = await VerifyControls();
+                if (check != 0) { Result?.Invoke(check); return; }
+                recoveryTestStarted = true;
+                Dismiss();
+                RecoverBrowser(instance);
+                return;
+            }
+            catch (Exception) { break; }
+        }
+        Result?.Invoke(4);
+    }
+
+    async Task<int> VerifyControls()
     {
         try
         {
@@ -52,6 +79,7 @@ public partial class Companion
                 if (await browser.ExecuteScriptAsync(fixtureScript) != "true") return 38;
             }
             else if (focus != "true" || await browser.ExecuteScriptAsync(text + ".contains(document.activeElement)") != "true") return 35;
+            if (await browser.ExecuteScriptAsync(ComposerScript(new Draft("wrong page"), "https://chatgpt.com/c/other-page")) != "false") return 40;
             var sample = Prepare(new Draft("sample selection"), library.Prompts[0]);
             if (!await InsertDraft(sample, pasteGeneration)) return 13;
             await System.Threading.Tasks.Task.Delay(200);

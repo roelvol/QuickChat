@@ -55,7 +55,7 @@ internal sealed record Workflows(List<SavedPrompt> Prompts, string Accent = "Min
         try
         {
             if (!File.Exists(FileName)) return BuiltIn(keys);
-            var data = JsonSerializer.Deserialize<Workflows>(File.ReadAllText(FileName)) ?? throw new InvalidDataException();
+            var data = JsonSerializer.Deserialize<Workflows>(SettingsFiles.Read(FileName, SettingsFiles.BackupLimit), SettingsFiles.Strict) ?? throw new InvalidDataException();
             data.Validate(keys);
             return data;
         }
@@ -68,9 +68,7 @@ internal sealed record Workflows(List<SavedPrompt> Prompts, string Accent = "Min
     internal void Save(string[] keys)
     {
         Validate(keys);
-        Directory.CreateDirectory(Preferences.Folder);
-        File.WriteAllText(FileName + ".tmp", JsonSerializer.Serialize(this));
-        File.Move(FileName + ".tmp", FileName, true);
+        SettingsFiles.Write(FileName, JsonSerializer.Serialize(this));
     }
 }
 
@@ -83,11 +81,12 @@ internal sealed record SettingsBackup(int Schema, string[] Keys, Workflows Libra
         Library.Validate(Keys);
         return this;
     }
-    internal string Export() => JsonSerializer.Serialize(Checked(), new JsonSerializerOptions { WriteIndented = true });
+    static readonly JsonSerializerOptions ExportOptions = new() { WriteIndented = true };
+    internal string Export() => JsonSerializer.Serialize(Checked(), ExportOptions);
     internal static SettingsBackup Import(string json)
     {
-        if (json.Length > 3000000) throw new InvalidDataException("Backup exceeds the size limit.");
-        var data = JsonSerializer.Deserialize<SettingsBackup>(json) ?? throw new InvalidDataException();
+        if (json.Length > SettingsFiles.BackupLimit) throw new InvalidDataException("Backup exceeds the size limit.");
+        var data = JsonSerializer.Deserialize<SettingsBackup>(json, SettingsFiles.Strict) ?? throw new InvalidDataException();
         return data.Checked();
     }
 }

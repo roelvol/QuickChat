@@ -1,25 +1,11 @@
 ﻿using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
 using Microsoft.Web.WebView2.Core;
 
 namespace FullBright;
-
-internal static class ChatLocation
-{
-    internal static string PathFor(Uri uri)
-    {
-        if (!Companion.IsChat(uri) || uri.Query.Contains("temporary-chat", StringComparison.OrdinalIgnoreCase)) return null;
-        return Valid(uri.AbsolutePath) ? uri.AbsolutePath : null;
-    }
-
-    internal static bool Valid(string path) => path != null && Regex.IsMatch(path, @"\A/(?:g/[a-zA-Z0-9_-]{1,160}/)?c/[a-zA-Z0-9_-]{8,100}/?\z");
-    internal static string Start(Placement state, string home) =>
-        state.Restore && Valid(state.LastPath) ? "https://chatgpt.com" + state.LastPath : home;
-}
 
 public partial class Companion
 {
@@ -74,7 +60,7 @@ public partial class Companion
         if (exiting || IsActive || Session != original || Hiding) return;
         var target = GetForegroundWindow();
         if (target == IntPtr.Zero) return;
-        GetWindowThreadProcessId(target, out int pid);
+        if (GetWindowThreadProcessId(target, out int pid) == 0) return;
         if (ShouldHide(state.AutoHide, Topmost, IsVisible, pid == Environment.ProcessId)) HideAnimated();
     }
 
@@ -109,7 +95,7 @@ public partial class Companion
         var view = web;
         try
         {
-            if (view?.CoreWebView2 is not { } core || !IsChat(view.Source) || core.IsDocumentPlayingAudio) return;
+            if (view?.CoreWebView2 is not { } core || !BrowserPolicy.IsChat(view.Source) || core.IsDocumentPlayingAudio) return;
             if (await core.ExecuteScriptAsync(EmptyHome) != "true") return;
             if (exiting || view != web || IsVisible || session != Session || core.IsDocumentPlayingAudio) return;
             if (await core.TrySuspendAsync() && !exiting && view == web && IsVisible) core.Resume();
@@ -126,7 +112,7 @@ public partial class Companion
 
     internal void TrackLocation(Uri uri)
     {
-        if (probe || !IsChat(uri)) return;
+        if (probe || !BrowserPolicy.IsChat(uri)) return;
         var path = state.Restore ? ChatLocation.PathFor(uri) : null;
         // Ignore temporary chats and sign-in redirects during restoration.
         if (path == null && state.Restore && (warming || restoring || uri.AbsolutePath != "/" || uri.Query.Length != 0)) return;

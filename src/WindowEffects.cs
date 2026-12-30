@@ -26,7 +26,7 @@ internal sealed record DisplayPlacement(double X, double Y, double Width, double
 public partial class Companion
 {
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr hwnd, int index);
-    [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr hwnd, int index, int value);
+    [DllImport("user32.dll", SetLastError = true)] static extern int SetWindowLong(IntPtr hwnd, int index, int value);
     [DllImport("user32.dll")] static extern bool SetLayeredWindowAttributes(IntPtr hwnd, uint color, byte alpha, uint flags);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, uint flags);
     readonly DispatcherTimer fadeTimer = new() { Interval = TimeSpan.FromMilliseconds(15) };
@@ -109,7 +109,8 @@ public partial class Companion
         if (hwnd == IntPtr.Zero) return;
         const int ExtendedStyle = -20, Layered = 0x80000;
         int flags = GetWindowLong(hwnd, ExtendedStyle);
-        if ((flags & Layered) == 0) SetWindowLong(hwnd, ExtendedStyle, flags | Layered);
+        if ((flags & Layered) == 0 && SetWindowLong(hwnd, ExtendedStyle, flags | Layered) == 0 &&
+            Marshal.GetLastPInvokeError() != 0) return;
         SetLayeredWindowAttributes(hwnd, 0, (byte)Math.Clamp(Math.Round(amount * 255), 1, 255), 2);
     }
     void StopFade()

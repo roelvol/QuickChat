@@ -33,7 +33,7 @@ public partial class Companion
             for (int i = 0; i < 24; i++)
             {
                 if (exiting || !OpenForUse || !IsActive || Hiding || request != focusRequest || session != Session) return;
-                if (web?.CoreWebView2 is not { } core || !IsChat(web.Source)) return;
+                if (web?.CoreWebView2 is not { } core || !BrowserPolicy.IsChat(web.Source)) return;
                 if (await core.ExecuteScriptAsync(FocusScript) != "false") return;
                 await Task.Delay(100);
             }
@@ -75,9 +75,10 @@ public partial class Companion
             if (request == pasteGeneration && !exiting) Caption.Text = "Quick Chat";
         }
     }
-    internal static bool IsChat(Uri uri) => uri != null && Allowed(uri) && uri.IdnHost == "chatgpt.com";
     async Task<bool> InsertDraft(Draft draft, int request)
     {
+        Uri destination = web?.Source;
+        if (destination?.AbsoluteUri == "about:blank") destination = null;
         // Wait only for readiness. Never replay a paste that may already have reached the page.
         const string ready = """
             (() => {
@@ -89,22 +90,27 @@ public partial class Companion
         {
             if (request != pasteGeneration || exiting || !IsVisible || Hiding) return false;
             var core = web?.CoreWebView2;
-            if (core != null && IsChat(web.Source) && await core.ExecuteScriptAsync(ready) == "true")
+            if (destination == null && web?.Source is { } source && source.AbsoluteUri != "about:blank")
+                destination = source;
+            if (destination != null && !BrowserPolicy.SamePage(destination, web?.Source)) return false;
+            if (core != null && BrowserPolicy.IsChat(web.Source) && await core.ExecuteScriptAsync(ready) == "true")
             {
-                if (request != pasteGeneration || exiting || Hiding || !IsVisible || core != web.CoreWebView2 || !IsChat(web.Source)) return false;
+                if (request != pasteGeneration || exiting || Hiding || !IsVisible || core != web?.CoreWebView2 || !BrowserPolicy.SamePage(destination, web.Source)) return false;
                 if (!probe) web.Focus();
-                return await core.ExecuteScriptAsync(ComposerScript(draft)) == "true";
+                return await core.ExecuteScriptAsync(ComposerScript(draft, destination.AbsoluteUri)) == "true";
             }
             await Task.Delay(150);
         }
         return false;
     }
-    internal static string ComposerScript(Draft draft)
+    internal static string ComposerScript(Draft draft, string destination = null)
     {
+        string expected = JsonSerializer.Serialize(destination);
         string payload = JsonSerializer.Serialize(new { text = draft.Text, png = draft.Png });
         return $$$"""
         (() => {
-          if(location.origin !== 'https://chatgpt.com') return false;
+          const expected = {{{expected}}};
+          if(location.origin !== 'https://chatgpt.com' || (expected && location.href !== expected)) return false;
           const el=document.querySelector('#prompt-textarea,#mobile-composer-prompt');
           if(!el || !(el.isContentEditable || el.tagName==='TEXTAREA'))return false;
           const {text,png}={{{payload}}};

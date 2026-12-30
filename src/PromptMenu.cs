@@ -27,7 +27,9 @@ public partial class Companion
     }
     void SelectionMenu(object sender, CoreWebView2ContextMenuRequestedEventArgs args)
     {
-        if (sender is not CoreWebView2 core || !IsChat(web.Source) || !args.ContextMenuTarget.HasSelection) return;
+        if (sender is not CoreWebView2 core || core != web?.CoreWebView2 || !BrowserPolicy.IsChat(web.Source) || !args.ContextMenuTarget.HasSelection) return;
+        var page = web.Source;
+        int session = Session;
         var selection = args.ContextMenuTarget.SelectionText;
         if (string.IsNullOrWhiteSpace(selection) || selection.Length > Draft.Limit) return;
         var env = core.Environment;
@@ -37,7 +39,7 @@ public partial class Companion
             var action = env.CreateContextMenuItem(name.Replace("&", "&&"), null, CoreWebView2ContextMenuItemKind.Command);
             action.CustomItemSelected += (_, _) => Dispatcher.BeginInvoke(new Action(() =>
             {
-                if (!exiting && IsVisible && IsChat(web.Source)) Paste(new Draft(selection), prompt);
+                if (!exiting && OpenForUse && !Hiding && session == Session && core == web?.CoreWebView2 && BrowserPolicy.SamePage(page, web.Source)) Paste(new Draft(selection), prompt);
             }));
             group.Children.Add(action);
         }

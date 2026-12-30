@@ -36,10 +36,8 @@ internal static class Preferences
 
     internal static void Save(string[] keys)
     {
-        if (keys.Length != Defaults.Length || !Valid(keys)) throw new ArgumentException();
-        Directory.CreateDirectory(Folder);
-        File.WriteAllLines(FileName + ".tmp", keys.Select((key, i) => $"{(Command)i}={key}"));
-        File.Move(FileName + ".tmp", FileName, true);
+        if (keys.Length != Defaults.Length || !Valid(keys)) throw new ArgumentException("Invalid shortcut configuration.", nameof(keys));
+        SettingsFiles.Write(FileName, string.Join(Environment.NewLine, keys.Select((key, i) => $"{(Command)i}={key}")) + Environment.NewLine);
     }
     internal static string[] Parse(IEnumerable<string> lines)
     {
@@ -65,14 +63,14 @@ internal static class Preferences
         try
         {
             if (!File.Exists(FileName)) Save(Defaults);
-            return Parse(File.ReadAllLines(FileName));
+            return Parse(SettingsFiles.Read(FileName, 16384).Split('\n'));
         }
         catch (Exception e) { Log("Using default shortcuts " + e.GetType().Name); return Defaults.ToArray(); }
     }
     internal static uint Key(string name)
     {
         var key = name.Split('+')[^1];
-        return key switch { "Enter" => 13, "Space" => 32, _ when key.Length == 1 => key[0], _ => throw new ArgumentException() };
+        return key switch { "Enter" => 13, "Space" => 32, _ when key.Length == 1 => key[0], _ => throw new ArgumentException("Unknown shortcut.", nameof(name)) };
     }
     internal static uint Mods(string name) => 0x4000u | (name.Contains("Ctrl+") ? 2u : 0u) | (name.Contains("Alt+") ? 1u : 0u) | (name.Contains("Shift+") ? 4u : 0u);
 }

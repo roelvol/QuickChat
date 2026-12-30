@@ -5,58 +5,13 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Interop;
-using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 using System.Diagnostics;
 
 namespace FullBright;
 
-internal sealed class Placement
-{
-    public System.Collections.Generic.Dictionary<string, DisplayPlacement> Displays { get; set; } = new();
-    public double X { get; set; }
-    public double Y { get; set; }
-    public double Width { get; set; } = 560;
-    public double Height { get; set; } = 700;
-    public bool AutoHide { get; set; } = true;
-    public bool Preload { get; set; } = true;
-    public bool Restore { get; set; } = true;
-    public bool CheckDaily { get; set; }
-    public DateTime LastCheckUtc { get; set; }
-    public bool Peek { get; set; } = true;
-    public string LastPath { get; set; }
-    public bool Pinned { get; set; }
-    public bool Light { get; set; }
-    public bool Edge { get; set; }
-    public bool FollowMouse { get; set; } = true;
-    public bool Animate { get; set; } = true;
-    public int Opacity { get; set; } = 100;
-    public bool Placed { get; set; }
-    static string FileName => Path.Combine(Preferences.Folder, "window.json");
-    internal static Placement Read()
-    {
-        try { if (File.Exists(FileName)) return JsonSerializer.Deserialize<Placement>(File.ReadAllText(FileName)) ?? new(); }
-        catch (Exception ex) { Preferences.Log("Window preferences " + ex.GetType().Name); }
-        return new();
-    }
-    string lastSaved;
-    internal void Write()
-    {
-        try
-        {
-            string json = JsonSerializer.Serialize(this);
-            if (json == lastSaved && File.Exists(FileName)) return;
-            Directory.CreateDirectory(Preferences.Folder);
-            File.WriteAllText(FileName + ".tmp", json);
-            File.Move(FileName + ".tmp", FileName, true);
-            lastSaved = json;
-        }
-        catch (Exception ex) { Preferences.Log("Saving placement " + ex.GetType().Name); }
-    }
-}
-
-public partial class Companion : Window
+public sealed partial class Companion : Window, IDisposable
 {
     Workflows library = Workflows.BuiltIn(Preferences.Defaults);
     readonly Placement state;
@@ -120,10 +75,12 @@ public partial class Companion : Window
         FocusComposer();
         if (opening || reversing) Fade(false); else RefreshAppearance();
     }
-    internal void Shutdown()
+    public void Dispose()
     {
+        if (exiting) return;
         idleTimer.Stop(); StopFade(); Remember(); exiting = true;
         web?.Dispose(); Close();
+        GC.SuppressFinalize(this);
     }
     void ApplyStyle()
     {
@@ -137,21 +94,12 @@ public partial class Companion : Window
         if (web?.CoreWebView2 != null)
             web.CoreWebView2.Profile.PreferredColorScheme = state.Light ? CoreWebView2PreferredColorScheme.Light : CoreWebView2PreferredColorScheme.Dark;
     }
-    internal static bool Allowed(Uri u)
-    {
-        if (!u.IsAbsoluteUri || u.Scheme != "https" || !u.IsDefaultPort || u.UserInfo.Length != 0) return false;
-        string host = u.IdnHost.ToLowerInvariant();
-        return host == "chatgpt.com" || host.EndsWith(".chatgpt.com", StringComparison.Ordinal)
-            || host == "openai.com" || host.EndsWith(".openai.com", StringComparison.Ordinal)
-            || host == "accounts.google.com" || host == "login.microsoftonline.com" || host == "login.live.com"
-            || host == "appleid.apple.com" || host == "account.apple.com";
-    }
     void External(Uri uri)
     {
-        if (probe || uri.Scheme != "https" || uri.UserInfo.Length != 0 || !IsVisible) return;
+        if (probe || !OpenForUse || Hiding || uri.Scheme != "https" || uri.UserInfo.Length != 0) return;
         Dispatcher.BeginInvoke(new Action(() =>
         {
-            if (!exiting && IsVisible && MessageBox.Show(this, "Open " + uri.IdnHost + " in your default browser?", "Quick Chat", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+            if (!exiting && OpenForUse && !Hiding && MessageBox.Show(this, "Open " + uri.IdnHost + " in your default browser?", "Quick Chat", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
                 Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
         }));
     }
@@ -215,15 +163,20 @@ public partial class Companion : Window
             core.ContextMenuRequested += SelectionMenu;
             core.Settings.IsWebMessageEnabled = false;
             core.Settings.AreHostObjectsAllowed = false;
+            core.LaunchingExternalUriScheme += (_, args) => args.Cancel = true;
+            bool initialRequest = true;
             core.NavigationStarting += (_, e) =>
             {
+                if (instance != web || exiting) { e.Cancel = true; return; }
+                if (!initialRequest) CancelPaste();
+                initialRequest = false;
                 if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri)) { e.Cancel = true; return; }
-                if (!Allowed(uri)) { e.Cancel = true; if (e.IsUserInitiated) External(uri); }
+                if (!BrowserPolicy.Allowed(uri)) { e.Cancel = true; if (e.IsUserInitiated) External(uri); }
             };
             core.NewWindowRequested += (_, e) =>
             {
                 e.Handled = true;
-                if (e.IsUserInitiated && Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri)) External(uri);
+                if (instance == web && !exiting && e.IsUserInitiated && Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri)) External(uri);
             };
             core.ProcessFailed += (_, e) =>
             {
@@ -245,36 +198,7 @@ public partial class Companion : Window
                 Status.Visibility = Visibility.Collapsed;
                 if (OpenForUse && IsActive && !probe && !Hiding) { web.Focus(); FocusComposer(); }
                 else if (!IsVisible && !idleTimer.IsEnabled) IdleSoon();
-                if (probe)
-                {
-                    for (int i = 0; i < 30 && !exiting; i++)
-                    {
-                        await System.Threading.Tasks.Task.Delay(500);
-                        if (exiting || instance != web) return;
-                        try
-                        {
-                            if (await core.ExecuteScriptAsync("!!document.querySelector('#prompt-textarea,#mobile-composer-prompt')") == "true")
-                            {
-                                if (lastRecovery != 0)
-                                {
-                                    Result?.Invoke(0);
-                                    return;
-                                }
-                                int check = await VerifyControls();
-                                if (check == 0)
-                                {
-                                    // Exercise the same recovery path without crashing a browser process.
-                                    Dismiss();
-                                    RecoverBrowser(instance);
-                                    return;
-                                }
-                                Result?.Invoke(check); return;
-                            }
-                        }
-                        catch (Exception) { break; }
-                    }
-                    Result?.Invoke(4);
-                }
+                if (probe) await VerifyPage(instance);
             };
             web.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; HideAnimated(); } };
             ApplyStyle();

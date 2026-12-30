@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Drawing;
+using System.Buffers.Binary;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -51,7 +52,7 @@ internal static class DraftCapture
                     {
                         var part = range.GetText(remaining + 1);
                         if (string.IsNullOrEmpty(part)) continue;
-                        remaining -= part.Length;
+                        remaining -= part.Length + (parts.Count == 0 ? 0 : 1);
                         if (remaining < 0) throw new CaptureException("Select fewer than 100,000 characters.");
                         parts.Add(part);
                     }
@@ -87,15 +88,24 @@ internal static class DraftCapture
         }
         return null;
     }
+    internal static bool ValidPngHeader(ReadOnlySpan<byte> header)
+    {
+        ReadOnlySpan<byte> prefix = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82];
+        return header.Length >= 33 && header.StartsWith(prefix) &&
+            Draft.ValidDimensions(BinaryPrimitives.ReadInt32BigEndian(header[16..]),
+                                  BinaryPrimitives.ReadInt32BigEndian(header[20..]));
+    }
+
     internal static Draft DecodePng(MemoryStream png)
     {
-
-        if (png.Length > 8 * 1024 * 1024) throw new CaptureException("Choose an image below 8 MB.");
-        using var copy = new MemoryStream(png.ToArray());
+        if (png == null || png.Length > 8 * 1024 * 1024) throw new CaptureException("Choose an image below 8 MB.");
+        var bytes = png.ToArray();
+        if (!ValidPngHeader(bytes)) throw new CaptureException("Choose a valid, smaller PNG image.");
+        using var copy = new MemoryStream(bytes, writable: false);
         using var decoded = Image.FromStream(copy, false, true);
         return Draft.FromImage(decoded);
-
     }
+
     internal static async Task<Draft> Region()
     {
         using var picker = new RegionPicker();

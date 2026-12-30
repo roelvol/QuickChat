@@ -17,17 +17,17 @@ internal static class Diagnostics
             Preferences.Valid("Alt+Space","Alt+Enter"),Preferences.Valid("Ctrl+Alt+Q","Off"),
             !Preferences.Valid("Unknown","Alt+Enter"),Preferences.Mods("Alt+Enter")==16385,
             Preferences.Mods("Ctrl+Shift+Space")==16390,Preferences.Key("Alt+Enter")==13,
-            Preferences.Key("Alt+Space")==32,QuickChat.MatchesTitle("ChatGPT"),
-            !QuickChat.MatchesTitle("ChatGPT - Microsoft Edge"),!QuickChat.MatchesTitle("Other ChatGPT window"),
-            Companion.Allowed(new Uri("https://chatgpt.com/")),Companion.Allowed(new Uri("https://auth.openai.com/")),
-            !Companion.Allowed(new Uri("https://chatgpt.com.example.org/")),!Companion.Allowed(new Uri("file:///C:/")),
-            !Companion.Allowed(new Uri("http://chatgpt.com/")),!Companion.Allowed(new Uri("https://user@chatgpt.com/")),
+            Preferences.Key("Alt+Space")==32,EdgeCompanion.MatchesTitle("ChatGPT"),
+            !EdgeCompanion.MatchesTitle("ChatGPT - Microsoft Edge"),!EdgeCompanion.MatchesTitle("Other ChatGPT window"),
+            BrowserPolicy.Allowed(new Uri("https://chatgpt.com/")),BrowserPolicy.Allowed(new Uri("https://auth.openai.com/")),
+            !BrowserPolicy.Allowed(new Uri("https://chatgpt.com.example.org/")),!BrowserPolicy.Allowed(new Uri("file:///C:/")),
+            !BrowserPolicy.Allowed(new Uri("http://chatgpt.com/")),!BrowserPolicy.Allowed(new Uri("https://user@chatgpt.com/")),
             Preferences.Valid(Preferences.Defaults),Preferences.Parse(["Primary=Ctrl+Alt+Q","Secondary=Alt+Enter"])[2]=="Off",
             Preferences.Key("Ctrl+Alt+P")==80,Preferences.Mods("Ctrl+Alt+V")==16387,
-            !Companion.IsChat(new Uri("https://auth.openai.com/")),Companion.IsChat(new Uri("https://chatgpt.com/c/abc")),
+            !BrowserPolicy.IsChat(new Uri("https://auth.openai.com/")),BrowserPolicy.IsChat(new Uri("https://chatgpt.com/c/abc")),
             Draft.ValidDimensions(3840,2160),!Draft.ValidDimensions(int.MaxValue,2),
             RegionPicker.Between(new(-2,8),new(-8,1))==new System.Drawing.Rectangle(-8,1,6,7),
-            Companion.Prepare(new Draft("Sample"),defaults.Prompts[2]).Text.EndsWith("Sample"),
+            Companion.Prepare(new Draft("Sample"),defaults.Prompts[2]).Text.EndsWith("Sample", StringComparison.Ordinal),
             Companion.Prepare(new Draft("",NeedsInput:true),defaults.Prompts[0]).Text.Contains("professionally"),
             Companion.Prepare(new Draft("raw"),null).Text=="raw",
             !Companion.ComposerScript(new Draft("</script>")).Contains("</script>"),
@@ -72,7 +72,15 @@ internal static class Diagnostics
             new DisplayPlacement(-20,0,1200,900).FitTo(new(0,30,800,700),2)==new System.Drawing.Rectangle(0,30,800,700),
             ReleaseChecks()
         };
-        return Array.IndexOf(tests, false) + 1;
+        int failure = Array.IndexOf(tests, false) + 1;
+        if (failure != 0) return failure;
+        try { SecurityChecks.Run(); }
+        catch (Exception e)
+        {
+            Preferences.Log("Security check failed " + (e is InvalidOperationException ? e.Message : e.GetType().Name));
+            return 100;
+        }
+        return 0;
     }
     static bool ReleaseChecks()
     {
@@ -84,13 +92,13 @@ internal static class Diagnostics
             draft = false,
             prerelease = false,
             assets = new[]{
-            new{name="QuickChat.exe",browser_download_url=Updates.Tags+"/download/v1.0.0/QuickChat.exe",size=3,digest="sha256:"+hash}
+            new{name="QuickChat.exe",browser_download_url=Release.Tags+"/download/v1.0.0/QuickChat.exe",size=3,digest="sha256:"+hash}
         }
         });
-        var release = Updates.Parse(json);
-        if (release == null || !Updates.Matches(release, bytes) || Updates.Matches(release, [1, 2, 4]) ||
-           Updates.Parse(json.Replace("github.com", "example.org")) != null || Updates.Parse(json.Replace("sha256:", "md5:")) != null ||
-           Updates.Parse(json.Replace("\"prerelease\":false", "\"prerelease\":true")) != null) return false;
+        var release = Release.Parse(json);
+        if (release == null || !release.Matches(new MemoryStream(bytes)) || release.Matches(new MemoryStream([1, 2, 4])) ||
+           Release.Parse(json.Replace("github.com", "example.org")) != null || Release.Parse(json.Replace("sha256:", "md5:")) != null ||
+           Release.Parse(json.Replace("\"prerelease\":false", "\"prerelease\":true")) != null) return false;
         string folder = Directory.CreateTempSubdirectory("QuickChatReplace-").FullName;
         try
         {
@@ -107,7 +115,7 @@ internal static class Diagnostics
         Application.EnableVisualStyles();
         int result = 5;
         string folder = Path.Combine(Path.GetTempPath(), "QuickChatTest-" + Guid.NewGuid().ToString("N"));
-        var panel = new Companion(new Placement(), () => { }, () => { }, folder);
+        using var panel = new Companion(new Placement(), () => { }, () => { }, folder);
         panel.ShowInTaskbar = false;
         panel.ShowActivated = false;
         panel.Opacity = 0;
@@ -117,7 +125,7 @@ internal static class Diagnostics
         timeout.Start();
         panel.Warm();
         Application.Run();
-        panel.Shutdown();
+        panel.Dispose();
         try { if (Directory.Exists(folder)) Directory.Delete(folder, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         return result;
     }

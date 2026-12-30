@@ -9,6 +9,16 @@ partial class QuickChat
 {
     string[] shortcuts;
     bool[] active = [];
+    string[] registered = [];
+
+    // Ignore stale messages queued before a rebind. This is not sender authentication.
+    internal static bool MatchesChord(string chord, IntPtr data)
+    {
+        if (chord == "Off") return false;
+        uint packed = unchecked((uint)data.ToInt64());
+        return (packed >> 16) == Preferences.Key(chord) &&
+            (packed & 0xBFFF) == (Preferences.Mods(chord) & 0xBFFF);
+    }
     Workflows library;
     [DllImport("wtsapi32.dll")] static extern bool WTSRegisterSessionNotification(IntPtr hwnd, int flags);
     [DllImport("wtsapi32.dll")] static extern bool WTSUnRegisterSessionNotification(IntPtr hwnd);
@@ -61,7 +71,8 @@ partial class QuickChat
         ReleaseKeys();
         shortcuts = keys;
         library = workflows;
-        active = new bool[library.AllKeys(keys).Length];
+        registered = library.AllKeys(keys);
+        active = new bool[registered.Length];
         var failed = RegisterMissing();
         if (failed.Length > 0) ScheduleRecovery(false);
         return failed;
@@ -69,7 +80,7 @@ partial class QuickChat
 
     string[] RegisterMissing()
     {
-        string[] requested = library.AllKeys(shortcuts);
+        string[] requested = registered;
         var failed = new List<string>();
         for (int i = 0; i < active.Length; i++)
         {
@@ -78,7 +89,7 @@ partial class QuickChat
             active[i] = RegisterHotKey(Handle, i + 1, Preferences.Mods(key), Preferences.Key(key));
             if (!active[i]) { failed.Add(key); Preferences.Log("Unavailable shortcut " + key); }
         }
-        tray.Text = "Quick Chat 0.8.0  " + string.Join("  ", requested.Take(2).Where((key, i) => active[i]));
+        tray.Text = "Quick Chat " + Updates.Current.ToString(3) + "  " + string.Join("  ", requested.Take(2).Where((key, i) => active[i]));
         return failed.ToArray();
     }
     SettingsWindow editor;
@@ -100,33 +111,38 @@ partial class QuickChat
             Bind(previous, oldLibrary);
             return "In use elsewhere: " + string.Join(", ", failed) + ". Choose Off or a different shortcut.";
         }
+        bool savedLogin = false, savedKeys = false, savedLibrary = false;
         try
         {
             LoginShortcut.Set(start);
+            savedLogin = oldLogin != start;
             Preferences.Save(next.Keys);
+            savedKeys = true;
             next.Library.Save(next.Keys);
+            savedLibrary = true;
+            state.SaveSettings(next);
         }
         catch (Exception ex)
         {
             Bind(previous, oldLibrary);
-            try { LoginShortcut.Set(oldLogin); Preferences.Save(previous); oldLibrary.Save(previous); }
-            catch (Exception failure) { Preferences.Log("Settings rollback " + failure.GetType().Name); }
+            bool restored = true;
+            void Rollback(Action action)
+            {
+                try { action(); }
+                catch (Exception failure)
+                {
+                    restored = false;
+                    Preferences.Log("Settings rollback " + failure.GetType().Name);
+                }
+            }
+            if (savedLibrary) Rollback(() => oldLibrary.Save(previous));
+            if (savedKeys) Rollback(() => Preferences.Save(previous));
+            if (savedLogin) Rollback(() => LoginShortcut.Set(oldLogin));
             Preferences.Log("Save settings " + ex.GetType().Name);
+            if (!restored) return "Some settings could not be restored. Check your shortcuts and startup preference.";
             return "Could not save your settings. Check the installed shortcut and try again.";
         }
-        state.Opacity = next.Opacity;
-        state.Animate = next.Animate;
-        state.FollowMouse = next.FollowMouse;
-        state.Light = next.Light;
-        state.Pinned = next.Pinned;
-        state.AutoHide = next.AutoHide;
-        state.Preload = next.Preload;
-        state.Restore = next.Restore;
-        state.Peek = next.Peek;
-        state.CheckDaily = next.CheckDaily;
         ScheduleChecks();
-        if (!state.Restore) state.LastPath = null;
-        state.Write();
         panel?.SetLibrary(library);
         panel?.RefreshAppearance();
         return null;

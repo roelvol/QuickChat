@@ -9,7 +9,7 @@ using System.Windows.Controls;
 
 namespace FullBright;
 
-internal partial class SettingsWindow : Window
+internal sealed partial class SettingsWindow : Window
 {
     readonly ComboBox[] selectors = new ComboBox[Preferences.Defaults.Length];
     internal Func<SettingsBackup, bool, string> Apply;
@@ -18,6 +18,7 @@ internal partial class SettingsWindow : Window
     internal SettingsWindow(string[] keys, bool[] active, Placement state, Workflows library)
     {
         InitializeComponent();
+        AppVersion.Text = "Quick Chat " + Updates.Current.ToString(3);
         string[] labels = ["Toggle chat", "Alternate toggle", "Ask about selection", "Capture a region", "Paste clipboard", "New chat", "Always on top"];
         for (int i = 0; i < keys.Length; i++)
         {
@@ -131,8 +132,7 @@ internal partial class SettingsWindow : Window
         if (dialog.ShowDialog(this) != true) return;
         try
         {
-            if (new FileInfo(dialog.FileName).Length > 3000000) throw new InvalidDataException("This backup is too large.");
-            var next = SettingsBackup.Import(File.ReadAllText(dialog.FileName));
+            var next = SettingsBackup.Import(SettingsFiles.Read(dialog.FileName, SettingsFiles.BackupLimit));
             Populate(next);
             Pages.SelectedItem = PromptsTab;
             Error.Text = "Imported for review. Save to apply or cancel to keep your current settings.";
@@ -147,7 +147,7 @@ internal partial class SettingsWindow : Window
             var json = Collect().Export();
             var dialog = new SaveFileDialog { Filter = "Quick Chat settings|*.json", FileName = "QuickChat-settings.json" };
             if (dialog.ShowDialog(this) != true) return;
-            File.WriteAllText(dialog.FileName, json);
+            SettingsFiles.Write(dialog.FileName, json);
             Error.Text = "Backup exported. Keep the file private.";
         }
         catch (InvalidDataException ex) { Error.Text = ex.Message; }
@@ -189,8 +189,7 @@ internal partial class SettingsWindow : Window
         UpdateStatus.Text = "Downloading and checking the release…";
         try
         {
-            await Updates.Stage(release);
-            Updates.Restart();
+            await Updates.Install(release);
             RestartRequested = true;
         }
         catch (Exception) { UpdateStatus.Text = "Download or verification failed. Your current app is unchanged."; }
@@ -201,5 +200,5 @@ internal partial class SettingsWindow : Window
         }
         if (RestartRequested) Close();
     }
-    void ViewTags(object sender, RoutedEventArgs e) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Updates.Tags) { UseShellExecute = true });
+    void ViewTags(object sender, RoutedEventArgs e) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Release.Tags) { UseShellExecute = true });
 }
