@@ -5,6 +5,9 @@ namespace FullBright;
 
 public partial class Companion
 {
+    internal Action<int> Result;
+    partial void PageFailed() => Result?.Invoke(3);
+    partial void PageLoaded(WebView2 instance) => _ = VerifyPage(instance);
     bool recoveryTestStarted;
 
     async Task VerifyPage(WebView2 instance)
@@ -94,6 +97,18 @@ public partial class Companion
             if (!await InsertDraft(wide, pasteGeneration)) return 24;
             await System.Threading.Tasks.Task.Delay(300);
             if (await browser.ExecuteScriptAsync("[...document.querySelectorAll('#prompt-textarea,#mobile-composer-prompt')].some(e=>(e.value||e.innerText||'').includes('Wide window test'))") != "true") return 25;
+            // Use the real window and browser without taking foreground focus.
+            Dismiss();
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < 1000; i++)
+            {
+                if (OpenForUse) HideAnimated(); else Reveal();
+                if (OpenForUse != (i % 2 == 0) || web.CoreWebView2 != browser) return 41;
+                if (i % 20 == 19) await Task.Delay(1);
+            }
+            Console.WriteLine($"1000 visibility transitions passed in {timer.ElapsedMilliseconds} ms");
+            Show();
+            if (await browser.ExecuteScriptAsync("[...document.querySelectorAll('#prompt-textarea,#mobile-composer-prompt')].some(e=>(e.value||e.innerText||'').includes('Wide window test'))") != "true") return 42;
             using var bitmap = new System.Drawing.Bitmap(4, 4);
             bitmap.SetPixel(1, 2, System.Drawing.Color.Magenta);
             using var png = new System.IO.MemoryStream();

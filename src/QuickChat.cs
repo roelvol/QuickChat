@@ -106,8 +106,7 @@ sealed partial class QuickChat : Form
     static int Main(string[] args)
     {
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
-        if (args.Length == 1 && args[0] == "--self-test") return Diagnostics.Check();
-        if (args.Length == 1 && args[0] == "--probe") return Diagnostics.Probe();
+        if (args.Length != 0 && args[0] is not ("--native" or "--edge" or "--tray" or "--migrate" or "--finish-update")) return 2;
         int request = args.Length == 0 ? ToggleMessage : args[0] == "--native" ? NativeMessage : args[0] == "--edge" ? EdgeMessage : 0;
         if (args.Length == 2 && args[0] == "--finish-update") return FullBright.Updates.Finish(args[1]);
         bool created;
@@ -156,6 +155,8 @@ sealed partial class QuickChat : Form
                     else q.BeginInvoke(new Action(q.WarmOnStart));
                     q.updates.Tick += q.CheckRelease;
                     q.ScheduleChecks();
+                    if (args is ["--tray", "--ready", var token] && Guid.TryParseExact(token, "N", out var id))
+                        q.BeginInvoke(new Action(() => FullBright.Updates.SignalReady(id)));
                     Application.Run();
                 }
                 finally

@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
+using System.Threading;
 using System.Threading.Tasks;
 namespace FullBright;
 
@@ -74,6 +75,53 @@ internal static class Updates
         catch { File.Delete(temp); throw; }
     }
 
+    static string EventName(Guid id) => @"Local\FullBright.QuickChat.Ready." + id.ToString("N");
+
+    internal static void SignalReady(Guid id)
+    {
+        if (!EventWaitHandle.TryOpenExisting(EventName(id), out var ready)) return;
+        using (ready) ready.Set();
+    }
+
+    // Only the child created by this worker can be stopped on a startup timeout.
+    static bool StartCandidate(string path)
+    {
+        var id = Guid.NewGuid();
+        using var ready = new EventWaitHandle(false, EventResetMode.ManualReset, EventName(id));
+        var info = new ProcessStartInfo(path) { UseShellExecute = false };
+        info.ArgumentList.Add("--tray");
+        info.ArgumentList.Add("--ready");
+        info.ArgumentList.Add(id.ToString("N"));
+        using var child = Process.Start(info) ?? throw new InvalidOperationException();
+        var clock = Stopwatch.StartNew();
+        while (clock.Elapsed < TimeSpan.FromSeconds(20))
+        {
+            if (ready.WaitOne(100)) return !child.WaitForExit(3000);
+            if (child.HasExited) return false;
+        }
+        if (!child.HasExited)
+        {
+            child.Kill();
+            if (!child.WaitForExit(5000)) throw new TimeoutException();
+        }
+        return false;
+    }
+
+    internal static bool ApplyUpdate(string worker, string installed, Func<string, bool> start)
+    {
+        Replace(worker, installed);
+        try
+        {
+            if (start(installed)) return true;
+        }
+        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException or UnauthorizedAccessException) { /* Launch failed. Restore below. */ }
+
+        // Restore only the executable. Never replace settings or browser storage.
+        var backup = Path.Combine(Path.GetDirectoryName(installed), "QuickChat.previous.exe");
+        File.Replace(backup, installed, null);
+        return false;
+    }
+
     internal static int Finish(string pid)
     {
         if (!string.Equals(Environment.ProcessPath, Worker, StringComparison.OrdinalIgnoreCase) || !int.TryParse(pid, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int id)) return 2;
@@ -85,10 +133,12 @@ internal static class Updates
                 if (!parent.WaitForExit(20000)) return 3;
             }
             catch (ArgumentException) {/* Already exited. */}
-            Replace(Worker, Installed);
-            using var next = Process.Start(new ProcessStartInfo(Installed, "--tray") { UseShellExecute = false });
-            if (next != null && !next.WaitForExit(3000)) return 0;
-            throw new InvalidOperationException("Startup failed");
+            if (ApplyUpdate(Worker, Installed, StartCandidate)) return 0;
+            using var previous = Process.Start(new ProcessStartInfo(Installed, "--tray") { UseShellExecute = false });
+            if (previous == null || previous.WaitForExit(2000)) throw new InvalidOperationException("Restart failed");
+            Preferences.Log("Restored previous version after startup failure");
+            System.Windows.Forms.MessageBox.Show("The update could not start. Quick Chat restored and restarted the previous version.", "Quick Chat");
+            return 4;
         }
         catch (Exception e)
         {

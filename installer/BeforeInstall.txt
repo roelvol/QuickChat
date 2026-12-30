@@ -1,0 +1,9 @@
+﻿Quick Chat for Windows x64
+
+Install the .NET 10 Desktop Runtime (x64) and Microsoft Edge WebView2 Runtime before launching. Quick Chat runs under your Windows account.
+
+Save drafts and exit any running copy from the tray before upgrading. Existing settings and browser data are preserved.
+
+Press Alt+Enter to open the chat. Press again to hide it. To launch at sign-in, choose Settings, then Window.
+
+Uninstall through Installed apps in Windows. Your preferences and sign-in data will remain in %LOCALAPPDATA%\FullBright\QuickChat until you remove them.

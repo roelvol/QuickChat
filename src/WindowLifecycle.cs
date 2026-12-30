@@ -70,7 +70,8 @@ public partial class Companion
         {
             if (web?.CoreWebView2 is not { } core) return;
             if (!idle && core.IsSuspended) core.Resume();
-            core.MemoryUsageTargetLevel = idle ? CoreWebView2MemoryUsageTargetLevel.Low : CoreWebView2MemoryUsageTargetLevel.Normal;
+            var target = idle ? CoreWebView2MemoryUsageTargetLevel.Low : CoreWebView2MemoryUsageTargetLevel.Normal;
+            if (core.MemoryUsageTargetLevel != target) core.MemoryUsageTargetLevel = target;
         }
         catch (Exception e) { Preferences.Log("WebView memory target " + e.GetType().Name); }
     }
@@ -82,7 +83,7 @@ public partial class Companion
     // Only suspend an empty home page. Never pause active conversations.
     const string EmptyHome = """
         (() => {
-          if (location.origin !== 'https://chatgpt.com' || location.pathname !== '/' || location.search) return false;
+          if (location.origin !== 'https://chatgpt.com' || location.pathname !== '/' || [...new URLSearchParams(location.search).keys()].some(key => key !== "model")) return false;
           const el = document.querySelector('#prompt-textarea,#mobile-composer-prompt');
           return !!el && !(el.value || el.innerText || '').trim() &&
             !document.querySelector('article, audio, video, [data-message-author-role], [data-testid="stop-button"], [aria-modal=true], form img, form [role=progressbar]');

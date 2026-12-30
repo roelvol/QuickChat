@@ -134,9 +134,11 @@ public partial class Companion
         var clock = Stopwatch.StartNew();
         var start = opacityLevel;
         var target = hide ? 0 : Math.Clamp(state.Opacity, 60, 100) / 100d;
+        // A reversal should finish in proportion to the remaining distance.
+        double duration = (hide ? 75 : 90) * Math.Clamp(Math.Abs(target - start) / (hide ? 1 : .65), .35, 1);
         frame = (_, _) =>
         {
-            double progress = Math.Min(clock.Elapsed.TotalMilliseconds / (hide ? 75 : 90), 1);
+            double progress = Math.Min(clock.Elapsed.TotalMilliseconds / duration, 1);
             double remaining = 1 - progress;
             Alpha(target + (start - target) * remaining * remaining);
             if (progress < 1) return;

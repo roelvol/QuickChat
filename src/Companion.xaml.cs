@@ -20,7 +20,8 @@ public sealed partial class Companion : Window, IDisposable
     readonly bool probe;
     bool exiting;
     WebView2 web;
-    internal Action<int> Result;
+    partial void PageLoaded(WebView2 instance);
+    partial void PageFailed();
     internal Companion(Placement placement, Action switchEdge, Action shortcuts, string testFolder = null)
     {
         state = placement; edge = switchEdge; settings = shortcuts;
@@ -59,8 +60,8 @@ public sealed partial class Companion : Window, IDisposable
         FinishWarm();
         ++Session;
         idleTimer.Stop();
-        MemoryTarget(false);
         bool opening = !IsVisible;
+        if (opening) MemoryTarget(false);
         bool reversing = Hiding;
         StopFade();
         if (opening && CanAnimate) Alpha(.35);
@@ -70,9 +71,7 @@ public sealed partial class Companion : Window, IDisposable
             bool moved = opening && state.FollowMouse && MoveToPointer();
             if (opening) RestoreDisplay(moved); else EnsureVisible();
         }
-        Activate();
-        web?.Focus();
-        FocusComposer();
+        if (!probe) { Activate(); web?.Focus(); FocusComposer(); }
         if (opening || reversing) Fade(false); else RefreshAppearance();
     }
     public void Dispose()
@@ -107,7 +106,7 @@ public sealed partial class Companion : Window, IDisposable
     {
         if (exiting) return;
         FinishWarm();
-        if (probe) { Preferences.Log("Probe failure " + reason); Result?.Invoke(3); return; }
+        if (probe) { Preferences.Log("Probe failure " + reason); PageFailed(); return; }
         Preferences.Log("WebView2 " + reason);
         if (web != null) web.Visibility = Visibility.Collapsed;
         Status.Visibility = Visibility.Visible;
@@ -184,7 +183,7 @@ public sealed partial class Companion : Window, IDisposable
                    e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) RecoverBrowser(instance);
             };
             restoring = firstNavigation && !probe && ChatLocation.Start(state, library.Home) != library.Home;
-            core.NavigationCompleted += async (_, e) =>
+            core.NavigationCompleted += (_, e) =>
             {
                 if (exiting || instance != web) return;
                 if (!e.IsSuccess && e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return;
@@ -198,7 +197,7 @@ public sealed partial class Companion : Window, IDisposable
                 Status.Visibility = Visibility.Collapsed;
                 if (OpenForUse && IsActive && !probe && !Hiding) { web.Focus(); FocusComposer(); }
                 else if (!IsVisible && !idleTimer.IsEnabled) IdleSoon();
-                if (probe) await VerifyPage(instance);
+                PageLoaded(instance);
             };
             web.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; HideAnimated(); } };
             ApplyStyle();

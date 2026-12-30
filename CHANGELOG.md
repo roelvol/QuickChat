@@ -1,5 +1,14 @@
 ﻿# Changelog
 
+## [1.0.0](https://github.com/roelvol/QuickChat/compare/v0.9.0...v1.0.0)
+
+- Install per user with QuickChat-Setup.exe and remove the app from Windows settings. Keep preferences and the isolated browser profile on uninstall.
+- Roll back in-app updates when the replacement fails to start or exits during the startup check.
+- Add a multi-resolution icon, better shortcut descriptions, clearer tab selection and shorter fade reversals.
+- Reduce redundant browser work and allow empty model-specific home pages to suspend.
+- Move the test runner out of QuickChat.exe, exercise 1,000 visibility transitions and test setup on a disposable Windows runner.
+- Publish checksums with the unsigned binaries and add the MIT license, contribution guide and security policy.
+
 ## [0.9.0](https://github.com/roelvol/QuickChat/compare/v0.8.0...v0.9.0) — Security & Architecture
 
 - Cancel pending pastes when the chat changes and reject stale shortcut messages.

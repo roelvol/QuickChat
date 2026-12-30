@@ -39,8 +39,8 @@
   <Border x:Name="Header" Padding="10,0,6,0">
    <DockPanel LastChildFill="False">
     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-     <Border Name="Badge" Width="6" Height="6" CornerRadius="3"/>
-     <TextBlock Name="Caption" Text="Quick Chat" FontSize="12" Margin="7,0,0,0" VerticalAlignment="Center"/>
+     <Path Name="Badge" Width="12" Height="16" Stretch="Fill" Data="M 8,0 L 0,10 H 5 L 4,16 L 13,6 H 7 Z"/>
+     <TextBlock Name="Caption" Text="Quick Chat" FontWeight="SemiBold" FontSize="12" Margin="7,0,0,0" VerticalAlignment="Center"/>
     </StackPanel>
     <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
      <Button Content="&#xE710;" ToolTip="New chat" AutomationProperties.Name="New chat" Click="NewChat"/>

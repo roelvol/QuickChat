@@ -1,11 +1,14 @@
-﻿param([switch]$Probe)
+﻿param([switch]$Probe,[switch]$Screenshots)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 & "$root\Build.ps1"
-function Test-QuickChat([string]$option){
-    $p=Start-Process -FilePath "$root\bin\QuickChat.exe" -ArgumentList $option -WindowStyle Hidden -Wait -PassThru
-    if($p.ExitCode -ne 0){throw "$option failed, code $($p.ExitCode)"}
+dotnet build "$PSScriptRoot\QuickChat.Tests.csproj" -c Release --nologo
+if($LASTEXITCODE){throw 'Test build failed'}
+function Test-QuickChat {
+    & "$PSScriptRoot\bin\Release\net10.0-windows\win-x64\QuickChat.Tests.exe" @args
+    if($LASTEXITCODE){throw "QuickChat tests failed with code $LASTEXITCODE"}
 }
-Test-QuickChat '--self-test'
+Test-QuickChat
 'Offline regression and security checks passed'
-if($Probe){Test-QuickChat '--probe';'Composer focus, suspension, browser recovery, direct prompt, draft preservation, cancellation, wide editor and isolated image paste passed'}
+if($Probe){Test-QuickChat --probe; 'Isolated browser tests passed'}
+if($Screenshots){Test-QuickChat --screenshots "$root\docs"}

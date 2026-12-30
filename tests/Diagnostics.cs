@@ -4,6 +4,16 @@ using System.Windows.Forms;
 using FullBright;
 internal static class Diagnostics
 {
+    [STAThread]
+    static int Main(string[] args)
+    {
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+        if (args is ["--screenshots", var directory]) return SettingsWindow.CaptureExamples(directory);
+        if (args is ["--probe"]) return Probe();
+        if (args.Length != 0) return 2;
+        return Check();
+    }
+
     internal static int Check()
     {
         var defaults = Workflows.BuiltIn(Preferences.Defaults);
@@ -77,7 +87,7 @@ internal static class Diagnostics
         try { SecurityChecks.Run(); }
         catch (Exception e)
         {
-            Preferences.Log("Security check failed " + (e is InvalidOperationException ? e.Message : e.GetType().Name));
+            Console.Error.WriteLine(e);
             return 100;
         }
         return 0;
@@ -105,7 +115,9 @@ internal static class Diagnostics
             var old = Path.Combine(folder, "app");
             var newer = Path.Combine(folder, "next");
             File.WriteAllText(old, "old"); File.WriteAllText(newer, "new");
-            Updates.Replace(newer, old);
+            if (Updates.ApplyUpdate(newer, old, _ => false) || File.ReadAllText(old) != "old") return false;
+            if (Updates.ApplyUpdate(newer, old, _ => throw new IOException()) || File.ReadAllText(old) != "old") return false;
+            if (!Updates.ApplyUpdate(newer, old, path => File.ReadAllText(path) == "new")) return false;
             return File.ReadAllText(old) == "new" && File.ReadAllText(Path.Combine(folder, "QuickChat.previous.exe")) == "old";
         }
         finally { Directory.Delete(folder, true); }
@@ -119,7 +131,7 @@ internal static class Diagnostics
         panel.ShowInTaskbar = false;
         panel.ShowActivated = false;
         panel.Opacity = 0;
-        using var timeout = new Timer { Interval = 40000 };
+        using var timeout = new Timer { Interval = 90000 };
         timeout.Tick += delegate { Application.ExitThread(); };
         panel.Result = code => { result = code; Application.ExitThread(); };
         timeout.Start();

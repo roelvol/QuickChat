@@ -22,8 +22,8 @@ public partial class Companion
         };
         static SolidColorBrush Brush(string hex) => new((Color)ColorConverter.ConvertFromString(hex));
         Header.Background = Brush(state.Light ? colors.Item2 : colors.Item3);
-        Badge.Background = Brush(colors.Item1);
-        if (Topmost) Pin.Background = new SolidColorBrush(Badge.Background is SolidColorBrush b ? b.Color : Colors.Teal) { Opacity = .4 };
+        Badge.Fill = state.Light ? Brush(colors.Item3) : Brush(colors.Item1);
+        if (Topmost) Pin.Background = new SolidColorBrush(Brush(colors.Item1).Color) { Opacity = state.Light ? .58 : .24 };
     }
     void SelectionMenu(object sender, CoreWebView2ContextMenuRequestedEventArgs args)
     {

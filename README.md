@@ -1,8 +1,27 @@
-﻿# FullBright Quick Chat
+﻿<div align="center">
+  <img src="docs/icon.png" width="72" alt="">
+  <h1>Quick Chat</h1>
+  <p>Press <kbd>Alt</kbd> + <kbd>Enter</kbd> to open ChatGPT. Press it again to hide it.</p>
 
-A Windows companion for ChatGPT with a resizable WPF window and a WebView2 browser. Alt+Enter or Alt+Space shows the chat. Press again to hide it while keeping the page open. Quick Chat is an independent utility and does not require an API key.
+[Windows installer](https://github.com/roelvol/QuickChat/releases/latest/download/QuickChat-Setup.exe) · [Standalone executable](https://github.com/roelvol/QuickChat/releases/latest/download/QuickChat.exe) · [Release notes](CHANGELOG.md)
 
-[Changelog](CHANGELOG.md) · [Report a bug or suggest a feature](https://github.com/roelvol/QuickChat/issues/new/choose) · [Windows checks](https://github.com/roelvol/QuickChat/actions/workflows/windows.yml)
+[![Windows checks](https://github.com/roelvol/QuickChat/actions/workflows/windows.yml/badge.svg)](https://github.com/roelvol/QuickChat/actions/workflows/windows.yml) [![License](https://img.shields.io/badge/license-MIT-14624d)](LICENSE)
+</div>
+
+Quick Chat is an independent, open-source Windows utility. It keeps ChatGPT in a small resizable window and uses your ChatGPT account. No API key is required.
+
+## Get started
+
+1. On Windows x64, make sure you have the [.NET 10 Desktop Runtime for x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) and [WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/).
+2. Save drafts and exit any old copy from its tray menu. Run **QuickChat-Setup.exe** from [GitHub Releases](https://github.com/roelvol/QuickChat/releases/latest). Setup installs for your account. Alternatively, run **QuickChat.exe** directly.
+3. Press **Alt+Enter**, sign in to ChatGPT and start typing. Use **⋯ → Settings** or the tray menu to change shortcuts. Enable **Window → Start in the tray** to launch at sign-in.
+
+The executables are unsigned. Compare `Get-FileHash .\QuickChat-Setup.exe -Algorithm SHA256` with the matching line in **SHA256SUMS.txt** on the same release. See [Security](SECURITY.md) for what that check covers.
+
+<p align="center">
+  <img src="docs/shortcuts.png" width="48%" alt="Global shortcut settings">
+  <img src="docs/window.png" width="48%" alt="Window appearance and startup settings">
+</p>
 
 ## Tap or hold
 
@@ -36,7 +55,7 @@ Right-click selected text on the native ChatGPT page to paste it or apply a prom
 
 In **Settings → Window**, choose an accent, theme and optional model ID. A model ID adds a model query parameter to new ChatGPT links. Support depends on ChatGPT and your account. Verify the model in ChatGPT, or leave this blank to use its default.
 
-**Updates & backup** exports prompts in plain text, shortcut mappings, model and appearance preferences. Keep backups private. Import stages changes for review until you save. Sign-in data, chats, drafts, monitor position and Windows startup are excluded. Turn on **Check GitHub daily and notify me** for optional background checks while the installed app is running. This sends a release request to GitHub with the app version. Installation always requires confirmation. Select **Check for updates** to check stable GitHub releases. If a newer compatible build is available, **Install and restart** downloads and replaces the installed executable. Save any drafts first. The updater checks the release URL, size, GitHub asset SHA-256 digest and product version, then keeps the previous executable for manual recovery. The digest comes from the same GitHub release and is not an independent code signature.
+**Updates & backup** exports prompts in plain text, shortcut mappings, model and appearance preferences. Keep backups private. Import stages changes for review until you save. Sign-in data, chats, drafts, monitor position and Windows startup are excluded. Turn on **Check GitHub daily and notify me** for optional background checks while the installed app is running. This sends a release request to GitHub with the app version. Installation always requires confirmation. Select **Check for updates** to check stable GitHub releases. If a newer compatible build is available, **Install and restart** downloads and replaces the installed executable. Save any drafts first. The updater checks the release URL, size, GitHub asset SHA-256 digest and product version, then saves the previous executable. If the replacement fails to start, misses the 20-second tray readiness deadline or exits within the next three seconds, the updater attempts to restore and restart the previous version. The check covers tray startup and does not require ChatGPT to be online. The digest comes from the same GitHub release and is not an independent code signature.
 
 ## Shortcuts
 
@@ -80,12 +99,12 @@ The installer publishes a framework-dependent executable, installs under %LOCALA
 - Right-click the tray icon and choose **Settings** to change the global shortcuts. Keep at least one active toggle.
 - **Open settings and logs folder** opens the local folder containing settings.ini, workflows.json, window.json, QuickChat.log and the private WebView2 browser profile. Do not share that folder. The app log records lifecycle events, error types and shortcut conflicts. It does not record chat text.
 
-## Testing and recovery
+## Recovery and removal
 
-Version tags matching the project version publish a Windows executable to [GitHub Releases](https://github.com/roelvol/QuickChat/releases) after testing. GitHub Actions builds on main and pull requests, runs offline regression tests and retains the Windows executable for seven days. The browser test is optional because it contacts ChatGPT.
+In-app updates protect the executable. They cannot recover an unsent draft. If automatic recovery fails, exit Quick Chat and copy `QuickChat.previous.exe` over `QuickChat.exe` in `%LOCALAPPDATA%\FullBright\QuickChat` if available, or rerun a known good installer.
 
-Run .\tests\Test.ps1 -Probe to also check off-screen preloading, generated PNG clipboard data, composer focus, suspension, browser recovery, pinning, theming, hiding, restoring, compact and wide unsent drafts and an isolated image-paste receiver in a temporary WebView2 profile. This loads chatgpt.com without sending a message. The normal tests run offline after package restore.
+To uninstall, exit from the tray, open **Windows Settings → Apps → Installed apps** and remove **FullBright Quick Chat**. The uninstaller preserves your preferences and private WebView2 profile. To erase them too, inspect the folder above and remove the remaining Quick Chat data after uninstalling. Standalone and source builds have no installer registration. For those, remove the executable and any FullBright Quick Chat shortcuts in `shell:Programs` and `shell:Startup` after quitting.
 
-Rerun the installer to stage a build and restart a running installed copy. If needed, exit via the tray, restore QuickChat.previous.exe as QuickChat.exe, and relaunch. The v0.4 tag preserves the first native version. The v0.3 tag preserves the Edge-only release. Edge mode relies on window title and process matching at launch, which can fail during sign-in or if the title changes.
+## Project
 
-To uninstall, exit via the tray and remove FullBright Quick Chat.lnk from shell:Programs and shell:Startup if present. Removing the installed FullBright\QuickChat directory under LocalAppData also deletes native sign-in data and local preferences. This leaves your normal Edge profile untouched.
+[Contributing and tests](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Report an issue](https://github.com/roelvol/QuickChat/issues/new/choose) · [MIT license](LICENSE)
