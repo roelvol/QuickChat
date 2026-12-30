@@ -7,6 +7,8 @@ public partial class Companion
     {
         try
         {
+            if (!warmed || IsVisible) return 31;
+            Show();
             TogglePin(null, null); if (!Topmost) return 6;
             TogglePin(null, null); if (Topmost) return 7;
             ToggleTheme(null, null); if (!state.Light) return 8;
@@ -34,7 +36,16 @@ public partial class Companion
             await System.Threading.Tasks.Task.Delay(300);
             if (await browser.ExecuteScriptAsync("[...document.querySelectorAll('#prompt-textarea,#mobile-composer-prompt')].some(e=>(e.value||e.innerText||'').includes('Wide window test'))") != "true") return 25;
             using var bitmap = new System.Drawing.Bitmap(4, 4);
-            var image = Draft.FromImage(bitmap);
+            bitmap.SetPixel(1, 2, System.Drawing.Color.Magenta);
+            using var png = new System.IO.MemoryStream();
+            bitmap.Save(png, System.Drawing.Imaging.ImageFormat.Png);
+            var clipboard = new System.Windows.Forms.DataObject();
+            clipboard.SetText("Text alternative");
+            clipboard.SetData("PNG", false, png);
+            var image = DraftCapture.ReadPng(clipboard);
+            if (image == null) return 33;
+            using var decoded = new System.Drawing.Bitmap(new System.IO.MemoryStream(image.Png));
+            if (decoded.GetPixel(1, 2).ToArgb() != System.Drawing.Color.Magenta.ToArgb()) return 32;
             // Exercise paste handling on an isolated local receiver. Never upload a probe file.
             string fixture = """
                 (function(){

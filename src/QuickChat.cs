@@ -100,17 +100,21 @@ partial class QuickChat : Form
             ShowPanel();
         }
     }
+    void EnsurePanel()
+    {
+        if (panel == null)
+        {
+            panel = new FullBright.Companion(state, () => Choose(true), EditSettings);
+            panel.SetLibrary(library);
+            panel.CommandRequested = command => DispatchCommand(command);
+            System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(panel);
+        }
+    }
     void ShowPanel()
     {
         try
         {
-            if (panel == null)
-            {
-                panel = new FullBright.Companion(state, () => Choose(true), EditSettings);
-                panel.SetLibrary(library);
-                panel.CommandRequested = command => DispatchCommand(command);
-                System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(panel);
-            }
+            EnsurePanel();
             panel.Reveal();
         }
         catch (Exception ex) { Preferences.Log("Panel failed " + ex.GetType().Name); Choose(true); }
@@ -118,7 +122,7 @@ partial class QuickChat : Form
     void Toggle()
     {
         if (state.Edge) { ToggleEdge(); return; }
-        if (panel != null && panel.IsVisible && !panel.Hiding && panel.WindowState != System.Windows.WindowState.Minimized) panel.HideAnimated();
+        if (panel != null && panel.OpenForUse && !panel.Hiding && panel.WindowState != System.Windows.WindowState.Minimized) panel.HideAnimated();
         else ShowPanel();
     }
     void RestoreEdge()
@@ -200,7 +204,8 @@ partial class QuickChat : Form
             int index = m.WParam.ToInt32() - 1;
             if (index >= 0 && index < active.Length && active[index])
             {
-                if (index < shortcuts.Length) DispatchCommand((Command)index);
+                if (index <= 1 && shortcuts[index] == "Alt+Enter") AltEnter();
+                else if (index < shortcuts.Length) DispatchCommand((Command)index);
                 else DispatchCommand(Command.Selection, library.Prompts[index - shortcuts.Length]);
             }
             return;
@@ -214,6 +219,7 @@ partial class QuickChat : Form
         if (args.Length == 1 && args[0] == "--self-test") return Diagnostics.Check();
         if (args.Length == 1 && args[0] == "--probe") return Diagnostics.Probe();
         int request = args.Length == 0 ? ToggleMessage : args[0] == "--native" ? NativeMessage : args[0] == "--edge" ? EdgeMessage : 0;
+        if (args.Length == 2 && args[0] == "--finish-update") return FullBright.Updates.Finish(args[1]);
         bool created;
         using (var mutex = new System.Threading.Mutex(false, @"Local\FullBright.QuickChat.Tray", out created))
         {
@@ -249,12 +255,13 @@ partial class QuickChat : Form
                 q.tray.Visible = true;
                 try
                 {
-                    Preferences.Log("Starting 0.6.1");
+                    Preferences.Log("Starting 0.6.2");
                     q.Recover(Array.IndexOf(args, "--migrate") >= 0);
                     var keys = Preferences.Load();
                     if (q.Bind(keys, FullBright.Workflows.Load(keys)).Length > 0) q.tray.ShowBalloonTip(5000, "Quick Chat", "A shortcut is in use. Right-click this icon to change it.", ToolTipIcon.Warning);
                     if (request == ToggleMessage) q.Toggle();
                     else if (request != 0) q.Choose(request == EdgeMessage);
+                    else q.BeginInvoke(new Action(q.WarmOnStart));
                     Application.Run();
                 }
                 finally

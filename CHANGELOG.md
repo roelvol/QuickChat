@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## [0.6.2](https://github.com/roelvol/QuickChat/compare/v0.6.1...v0.6.2)
+
+- Added tap or hold for Alt+Enter, auto-hide when unpinned, off-screen preloading and last conversation restore.
+- Improved handling of multiple accessibility selection ranges and PNG clipboard formats.
+- Requested reduced browser memory use after 30 seconds hidden.
+- Added user-initiated installation from GitHub Releases and a tested Windows release workflow.
+
 ## [0.6.1](https://github.com/roelvol/QuickChat/compare/v0.6...v0.6.1)
 
 - Removed the separate review form. Shortcuts now put content in the ChatGPT composer without pressing Send. Images may begin uploading immediately.

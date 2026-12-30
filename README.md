@@ -4,6 +4,16 @@ A Windows companion for ChatGPT with a resizable WPF window and a WebView2 brows
 
 [Changelog](CHANGELOG.md) · [Report a bug or suggest a feature](https://github.com/roelvol/QuickChat/issues/new/choose) · [Windows checks](https://github.com/roelvol/QuickChat/actions/workflows/windows.yml)
 
+## Tap or hold
+
+Tap Alt+Enter to toggle the native window. Hold both keys for 350 ms or more to peek from a hidden window, then release either key to hide it. Holding while the window is already open keeps it open. Alt+Space remains an ordinary toggle.
+
+The native window hides when focus moves to another application unless pinned. In **Settings → Window**, you can switch off automatic hiding, peeking, preloading or conversation restore individually. The Edge fallback keeps its regular toggle behavior.
+
+At tray startup the native window can load ChatGPT in the background. After 30 seconds hidden, Quick Chat asks WebView2 to lower memory use without suspending active conversations. Preloading uses more resources up front than leaving the browser closed.
+
+When restore is enabled, Quick Chat saves the path of a normal ChatGPT conversation locally in window.json, excluding query parameters and fragments. The path can identify the conversation. Disabling restore clears it. New Chat clears the previous path. Restore needs an accessible conversation and a signed-in profile. It does not save unsent drafts or recover a conversation from an older app version that never saved a path.
+
 ## Prompt library
 
 Select text in a supported Windows app and use a shortcut below. The shortcut appends your prompt and selection directly to the ChatGPT message box. Edit the draft there and press Send yourself.
@@ -22,7 +32,7 @@ Right-click selected text on the native ChatGPT page to paste it or apply a prom
 
 In **Settings → Window**, choose an accent, theme and optional model ID. A model ID adds a model query parameter to new ChatGPT links. Support depends on ChatGPT and your account. Verify the model in ChatGPT, or leave this blank to use its default.
 
-**Backup** exports prompts in plain text, shortcut mappings, model and appearance preferences. Keep backups private. Import stages changes for review until you save. Sign-in data, chats, drafts, monitor position and Windows startup are excluded. The update button queries the latest public GitHub tags only when requested. It never installs code.
+**Updates & backup** exports prompts in plain text, shortcut mappings, model and appearance preferences. Keep backups private. Import stages changes for review until you save. Sign-in data, chats, drafts, monitor position and Windows startup are excluded. Select **Check for updates** to check stable GitHub releases. If a newer compatible build is available, **Install and restart** downloads and replaces the installed executable. Save any drafts first. The updater checks the release URL, size, GitHub asset SHA-256 digest and product version, then keeps the previous executable for manual recovery. The digest comes from the same GitHub release and is not an independent code signature.
 
 ## Shortcuts
 
@@ -68,9 +78,9 @@ The installer publishes a framework-dependent executable, installs under %LOCALA
 
 ## Testing and recovery
 
-GitHub Actions builds on main and pull requests, runs offline regression tests and retains the Windows executable for seven days. The browser test is optional because it contacts ChatGPT.
+Version tags matching the project version publish a Windows executable to [GitHub Releases](https://github.com/roelvol/QuickChat/releases) after testing. GitHub Actions builds on main and pull requests, runs offline regression tests and retains the Windows executable for seven days. The browser test is optional because it contacts ChatGPT.
 
-Run .\tests\Test.ps1 -Probe to also check composer availability, pinning, theming, hiding, restoring, compact and wide unsent drafts and an isolated image-paste receiver in a temporary WebView2 profile. This loads chatgpt.com without sending a message. The normal tests run offline after package restore.
+Run .\tests\Test.ps1 -Probe to also check off-screen preloading, generated PNG clipboard data, composer availability, pinning, theming, hiding, restoring, compact and wide unsent drafts and an isolated image-paste receiver in a temporary WebView2 profile. This loads chatgpt.com without sending a message. The normal tests run offline after package restore.
 
 Rerun the installer to stage a build and restart a running installed copy. If needed, exit via the tray, restore QuickChat.previous.exe as QuickChat.exe, and relaunch. The v0.4 tag preserves the first native version. The v0.3 tag preserves the Edge-only release. Edge mode relies on window title and process matching at launch, which can fail during sign-in or if the title changes.
 

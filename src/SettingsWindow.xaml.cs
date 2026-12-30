@@ -35,7 +35,7 @@ internal partial class SettingsWindow : Window
         var taken = library.AllKeys(keys).Where((k, i) => !active[i] && k != "Off").ToArray();
         if (taken.Length != 0) Error.Text = "Unavailable: " + string.Join(", ", taken);
         Login.IsChecked = LoginShortcut.Enabled;
-        Populate(new SettingsBackup(1, keys, library, state.Opacity, state.Animate, state.FollowMouse, state.Light, state.Pinned));
+        Populate(new SettingsBackup(1, keys, library, state.Opacity, state.Animate, state.FollowMouse, state.Light, state.Pinned, state.AutoHide, state.Preload, state.Restore, state.Peek));
     }
     void MoveUp(object sender, RoutedEventArgs e) => MoveSelected(-1);
     void MoveDown(object sender, RoutedEventArgs e) => MoveSelected(1);
@@ -55,6 +55,10 @@ internal partial class SettingsWindow : Window
         Follow.IsChecked = data.FollowMouse;
         Light.IsChecked = data.Light;
         Pinned.IsChecked = data.Pinned;
+        AutoHide.IsChecked = data.AutoHide;
+        Peek.IsChecked = data.Peek;
+        Restore.IsChecked = data.Restore;
+        Preload.IsChecked = data.Preload;
         Model.Text = data.Library.Model;
         Accent.SelectedItem = data.Library.Accent;
         prompts.Clear();
@@ -109,7 +113,7 @@ internal partial class SettingsWindow : Window
     {
         var keys = selectors.Select(x => (string)x.SelectedItem).ToArray();
         var library = new Workflows(new(prompts), (string)Accent.SelectedItem, Model.Text.Trim());
-        return new SettingsBackup(1, keys, library, (int)Level.Value, Animation.IsChecked == true, Follow.IsChecked == true, Light.IsChecked == true, Pinned.IsChecked == true).Checked();
+        return new SettingsBackup(1, keys, library, (int)Level.Value, Animation.IsChecked == true, Follow.IsChecked == true, Light.IsChecked == true, Pinned.IsChecked == true, AutoHide.IsChecked == true, Preload.IsChecked == true, Restore.IsChecked == true, Peek.IsChecked == true).Checked();
     }
     void Save(object sender, RoutedEventArgs args)
     {
@@ -148,13 +152,53 @@ internal partial class SettingsWindow : Window
         catch (InvalidDataException ex) { Error.Text = ex.Message; }
         catch (Exception) { Error.Text = "Could not write the backup."; }
     }
+    Release release;
+    internal bool RestartRequested { get; private set; }
+    bool downloading;
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs args)
+    {
+        if (downloading) args.Cancel = true;
+        base.OnClosing(args);
+    }
     async void CheckUpdates(object sender, RoutedEventArgs e)
     {
         Check.IsEnabled = false;
+        Install.Visibility = Visibility.Collapsed;
         UpdateStatus.Text = "Checking GitHub…";
-        try { UpdateStatus.Text = await Updates.Check(); }
-        catch (Exception) { UpdateStatus.Text = "Could not check GitHub. Try again later."; }
+        try
+        {
+            release = await Updates.Check();
+            if (release == null) UpdateStatus.Text = "No compatible stable release found.";
+            else if (release.Version <= Updates.Current) UpdateStatus.Text = "Quick Chat is up to date.";
+            else if (!Updates.IsInstalled) UpdateStatus.Text = "Run the installed copy to update.";
+            else
+            {
+                Install.Visibility = Visibility.Visible;
+                UpdateStatus.Text = $"Version {release.Version} is ready. Restarting closes unsent drafts and unsaved settings.";
+            }
+        }
+        catch (Exception) { UpdateStatus.Text = "Could not reach GitHub. Try again later."; }
         finally { Check.IsEnabled = true; }
+    }
+    async void InstallUpdate(object sender, RoutedEventArgs e)
+    {
+        if (release == null || downloading) return;
+        downloading = true;
+        Check.IsEnabled = Install.IsEnabled = false;
+        UpdateStatus.Text = "Downloading and checking the release…";
+        try
+        {
+            await Updates.Stage(release);
+            Updates.Restart();
+            RestartRequested = true;
+        }
+        catch (Exception) { UpdateStatus.Text = "Download or verification failed. Your current app is unchanged."; }
+        finally
+        {
+            downloading = false;
+            Check.IsEnabled = Install.IsEnabled = true;
+        }
+        if (RestartRequested) Close();
     }
     void ViewTags(object sender, RoutedEventArgs e) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Updates.Tags) { UseShellExecute = true });
 }

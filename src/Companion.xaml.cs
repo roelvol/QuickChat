@@ -18,6 +18,11 @@ internal sealed class Placement
     public double Y { get; set; }
     public double Width { get; set; } = 560;
     public double Height { get; set; } = 700;
+    public bool AutoHide { get; set; } = true;
+    public bool Preload { get; set; } = true;
+    public bool Restore { get; set; } = true;
+    public bool Peek { get; set; } = true;
+    public string LastPath { get; set; }
     public bool Pinned { get; set; }
     public bool Light { get; set; }
     public bool Edge { get; set; }
@@ -69,6 +74,7 @@ public partial class Companion : Window
         }
         ApplyStyle();
         SourceInitialized += delegate { EnsureVisible(); };
+        Deactivated += LostActivation;
         ContentRendered += delegate { if (web == null) StartBrowser(); };
         Closing += (_, e) => { if (!exiting) { e.Cancel = true; Dismiss(); } };
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; HideAnimated(); } };
@@ -86,17 +92,20 @@ public partial class Companion : Window
     }
     void Remember()
     {
-        if (probe) return;
+        if (probe || warming) return;
         if (WindowState == WindowState.Normal && IsLoaded)
         {
             state.X = Left; state.Y = Top; state.Width = ActualWidth; state.Height = ActualHeight; state.Placed = true;
         }
         state.Write();
     }
-    internal void Dismiss() { CancelPaste(); StopFade(); Remember(); Hide(); }
+    internal void Dismiss() { FinishWarm(); CancelPaste(); StopFade(); Remember(); Hide(); IdleSoon(); }
     internal void Reveal()
     {
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        FinishWarm();
+        ++activity;
+        MemoryTarget(false);
         bool opening = !IsVisible;
         StopFade();
         Show();
@@ -147,7 +156,8 @@ public partial class Companion : Window
     void Failure(string reason)
     {
         if (exiting) return;
-        if (probe) { Result?.Invoke(3); return; }
+        FinishWarm();
+        if (probe) { Preferences.Log("Probe failure " + reason); Result?.Invoke(3); return; }
         Preferences.Log("WebView2 " + reason);
         if (web != null) web.Visibility = Visibility.Collapsed;
         Status.Visibility = Visibility.Visible;
@@ -166,6 +176,10 @@ public partial class Companion : Window
             await web.EnsureCoreWebView2Async();
             if (exiting) return;
             var core = web.CoreWebView2;
+            core.SourceChanged += (_, _) =>
+            {
+                if (!exiting && core == web?.CoreWebView2 && Uri.TryCreate(core.Source, UriKind.Absolute, out var uri)) TrackLocation(uri);
+            };
             core.ContextMenuRequested += SelectionMenu;
             core.Settings.IsWebMessageEnabled = false;
             core.Settings.AreHostObjectsAllowed = false;
@@ -184,11 +198,18 @@ public partial class Companion : Window
                 if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited ||
                    e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) Failure("process exited");
             };
+            bool restoring = firstNavigation && !probe && ChatLocation.Start(state, library.Home) != library.Home;
             core.NavigationCompleted += async (_, e) =>
             {
                 if (exiting || core != web.CoreWebView2) return;
                 if (!e.IsSuccess && e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return;
+                if (restoring && (e.HttpStatusCode == 404 || e.HttpStatusCode == 410))
+                {
+                    restoring = false; state.LastPath = null; state.Write(); core.Navigate(library.Home); return;
+                }
+                restoring = false;
                 if (!e.IsSuccess || e.HttpStatusCode >= 400) { Failure("navigation " + e.HttpStatusCode); return; }
+                FinishWarm();
                 Status.Visibility = Visibility.Collapsed;
                 if (probe)
                 {
@@ -210,7 +231,10 @@ public partial class Companion : Window
                 }
             };
             web.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; HideAnimated(); } };
-            ApplyStyle(); core.Navigate(library.Home);
+            ApplyStyle();
+            var initial = firstNavigation && !probe ? ChatLocation.Start(state, library.Home) : library.Home;
+            firstNavigation = false;
+            core.Navigate(initial);
         }
         catch (Exception ex) { Failure(ex.GetType().Name); }
     }
@@ -221,6 +245,8 @@ public partial class Companion : Window
     void NewChat(object sender, RoutedEventArgs e)
     {
         CancelPaste();
+        firstNavigation = false;
+        if (!probe) { state.LastPath = null; state.Write(); }
         web?.CoreWebView2?.Navigate(library.Home);
     }
     internal Action<Command> CommandRequested;

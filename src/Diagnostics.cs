@@ -46,9 +46,47 @@ internal static class Diagnostics
             Rejects(example with{Library=new([new("A","Hello"),new("a","Other")])}),
             Rejects(example with{Library=new([new("Name","")])}),
             (defaults with{Model="example-1"}).Home=="https://chatgpt.com/?model=example-1",
-            Updates.Latest("[{\"name\":\"v0.9\"},{\"name\":\"v0.10\"},{\"name\":\"v2-beta\"}]")==new Version(0,10)
+            QuickChat.HideOnRelease(false,350),!QuickChat.HideOnRelease(false,349),
+            QuickChat.HideOnRelease(true,100),!QuickChat.HideOnRelease(true,500),
+            Companion.ShouldHide(true,false,true,false),!Companion.ShouldHide(true,true,true,false),
+            !Companion.ShouldHide(true,false,true,true),!Companion.ShouldHide(false,false,true,false),
+            ChatLocation.PathFor(new Uri("https://chatgpt.com/c/12345678?source=example#part"))=="/c/12345678",
+            ChatLocation.PathFor(new Uri("https://example.com/c/12345678"))==null,
+            ChatLocation.PathFor(new Uri("https://chatgpt.com/c/12345678?temporary-chat=true"))==null,
+            ChatLocation.PathFor(new Uri("https://chatgpt.com/g/g-example/c/12345678"))!=null,
+            !ChatLocation.Valid("//example.com/c/12345678"),
+            ChatLocation.Start(new Placement{LastPath="/c/12345678",Restore=false},"home")=="home",
+            ReleaseChecks()
         };
         return Array.IndexOf(tests, false) + 1;
+    }
+    static bool ReleaseChecks()
+    {
+        byte[] bytes = [1, 2, 3];
+        string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+        var json = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            tag_name = "v1.0.0",
+            draft = false,
+            prerelease = false,
+            assets = new[]{
+            new{name="QuickChat.exe",browser_download_url=Updates.Tags+"/download/v1.0.0/QuickChat.exe",size=3,digest="sha256:"+hash}
+        }
+        });
+        var release = Updates.Parse(json);
+        if (release == null || !Updates.Matches(release, bytes) || Updates.Matches(release, [1, 2, 4]) ||
+           Updates.Parse(json.Replace("github.com", "example.org")) != null || Updates.Parse(json.Replace("sha256:", "md5:")) != null ||
+           Updates.Parse(json.Replace("\"prerelease\":false", "\"prerelease\":true")) != null) return false;
+        string folder = Directory.CreateTempSubdirectory("QuickChatReplace-").FullName;
+        try
+        {
+            var old = Path.Combine(folder, "app");
+            var newer = Path.Combine(folder, "next");
+            File.WriteAllText(old, "old"); File.WriteAllText(newer, "new");
+            Updates.Replace(newer, old);
+            return File.ReadAllText(old) == "new" && File.ReadAllText(Path.Combine(folder, "QuickChat.previous.exe")) == "old";
+        }
+        finally { Directory.Delete(folder, true); }
     }
     internal static int Probe()
     {
@@ -63,7 +101,7 @@ internal static class Diagnostics
         timeout.Tick += delegate { Application.ExitThread(); };
         panel.Result = code => { result = code; Application.ExitThread(); };
         timeout.Start();
-        panel.Show();
+        panel.Warm();
         Application.Run();
         panel.Shutdown();
         try { if (Directory.Exists(folder)) Directory.Delete(folder, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }

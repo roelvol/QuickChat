@@ -32,7 +32,7 @@ partial class QuickChat
             active[i] = RegisterHotKey(Handle, i + 1, Preferences.Mods(key), Preferences.Key(key));
             if (!active[i]) { failed.Add(key); Preferences.Log("Unavailable shortcut " + key); }
         }
-        tray.Text = "Quick Chat 0.6.1  " + string.Join("  ", requested.Take(2).Where((key, i) => active[i]));
+        tray.Text = "Quick Chat 0.6.2  " + string.Join("  ", requested.Take(2).Where((key, i) => active[i]));
         return failed.ToArray();
     }
     SettingsWindow editor;
@@ -41,7 +41,7 @@ partial class QuickChat
         if (editor != null) { editor.Activate(); return; }
         editor = new SettingsWindow(shortcuts, active, state, library);
         editor.Apply = SaveSettings;
-        try { editor.ShowDialog(); } finally { editor = null; }
+        try { editor.ShowDialog(); if (editor.RestartRequested) { upgrading = true; BeginInvoke(new Action(Application.ExitThread)); } } finally { editor = null; }
     }
     string SaveSettings(SettingsBackup next, bool start)
     {
@@ -73,6 +73,11 @@ partial class QuickChat
         state.FollowMouse = next.FollowMouse;
         state.Light = next.Light;
         state.Pinned = next.Pinned;
+        state.AutoHide = next.AutoHide;
+        state.Preload = next.Preload;
+        state.Restore = next.Restore;
+        state.Peek = next.Peek;
+        if (!state.Restore) state.LastPath = null;
         state.Write();
         panel?.SetLibrary(library);
         panel?.RefreshAppearance();

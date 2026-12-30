@@ -11,14 +11,14 @@
    </StackPanel>
   </StackPanel>
   <TabControl Name="Pages" Padding="12" Background="White" BorderBrush="#CDDAD5">
-  <TabItem Header="Shortcuts" Padding="9,5">
+  <TabItem Header="Shortcuts" Padding="6,5">
   <ScrollViewer VerticalScrollBarVisibility="Auto">
    <StackPanel Margin="0,0,10,0">
     <TextBlock Text="Global shortcuts" FontWeight="SemiBold" FontSize="16"/>
     <TextBlock Text="Shortcuts paste straight into ChatGPT. Images may upload immediately. Choose Off to release a key." Margin="0,3,0,10"/>
     <StackPanel Name="Rows"/>
     </StackPanel></ScrollViewer></TabItem>
-  <TabItem Header="Prompts" Name="PromptsTab" Padding="9,5">
+  <TabItem Header="Prompts" Name="PromptsTab" Padding="6,5">
   <ScrollViewer VerticalScrollBarVisibility="Auto">
    <StackPanel Margin="3">
     <TextBlock Text="Prompt library" FontSize="17" FontWeight="SemiBold"/>
@@ -47,7 +47,7 @@
    </StackPanel>
   </ScrollViewer>
   </TabItem>
-  <TabItem Header="Window" Padding="9,5">
+  <TabItem Header="Window" Padding="6,5">
   <ScrollViewer VerticalScrollBarVisibility="Auto">
    <StackPanel Margin="3">
     <TextBlock Text="Window and startup" FontWeight="SemiBold" FontSize="16"/>
@@ -58,6 +58,10 @@
     </DockPanel>
     <CheckBox Name="Animation" Content="Fade in and out" Margin="0,7"/>
     <CheckBox Name="Follow" Content="Open on the monitor under the pointer" Margin="0,7"/>
+    <CheckBox Name="AutoHide" Content="Hide on focus loss unless pinned" Margin="0,7"/>
+    <CheckBox Name="Peek" Content="Hold Alt+Enter to peek" Margin="0,7"/>
+    <CheckBox Name="Preload" Content="Preload ChatGPT on tray startup" Margin="0,7"/>
+    <CheckBox Name="Restore" Content="Reopen the last saved chat after restart" Margin="0,7"/>
     <CheckBox Name="Login" Content="Start in the tray when I sign in to Windows" Margin="0,7"/>
     <Separator Margin="0,10"/>
     <TextBlock Text="Accent" FontWeight="SemiBold"/>
@@ -69,15 +73,16 @@
     <TextBlock Text="Only applies to new native chats when ChatGPT supports the model link. Leave blank for the account default." TextWrapping="Wrap" Margin="0,6"/>
    </StackPanel>
   </ScrollViewer></TabItem>
-  <TabItem Header="Backup" Padding="9,5">
+  <TabItem Header="Updates &amp; backup" Padding="6,5">
    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="3">
     <TextBlock Text="Settings backup" FontSize="17" FontWeight="SemiBold"/>
     <TextBlock TextWrapping="Wrap" Margin="0,8" Text="The JSON file includes your prompts in plain text, shortcuts and window preferences. It excludes chats, sign-in details, monitor position and startup. Review imports before saving."/>
     <WrapPanel Margin="0,6"><Button Padding="14,6" Click="Export" Content="Export JSON"/><Button Padding="14,6" Margin="8,0" Click="Import" Content="Import JSON"/></WrapPanel>
     <Separator Margin="0,20"/>
-    <TextBlock Text="Quick Chat 0.6.1" FontSize="17" FontWeight="SemiBold"/>
-    <WrapPanel Margin="0,12"><Button Content="Check for updates" Name="Check" Click="CheckUpdates" Padding="12,6"/><Button Content="View GitHub tags" Click="ViewTags" Margin="6,0" Padding="12,6"/></WrapPanel>
-    <TextBlock TextWrapping="Wrap" Name="UpdateStatus" Text="Checks public version tags on GitHub on request. No automatic downloads."/>
+    <TextBlock Text="Quick Chat 0.6.2" FontSize="17" FontWeight="SemiBold"/>
+    <WrapPanel Margin="0,12"><Button Content="Check for updates" Name="Check" Click="CheckUpdates" Padding="12,6"/><Button Content="GitHub releases" Click="ViewTags" Margin="6,0" Padding="12,6"/></WrapPanel>
+    <Button Content="Install and restart" Name="Install" Visibility="Collapsed" Click="InstallUpdate" Padding="12,6" HorizontalAlignment="Left" Margin="0,0,0,10"/>
+    <TextBlock TextWrapping="Wrap" Name="UpdateStatus" Text="Updates install on request. Restarting closes unsent drafts."/>
    </StackPanel></ScrollViewer>
   </TabItem>
   </TabControl>

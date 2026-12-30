@@ -7,7 +7,7 @@ partial class QuickChat
     bool busy;
     async System.Threading.Tasks.Task<Draft> CaptureWithoutPanel()
     {
-        bool wasVisible = panel?.IsVisible == true;
+        bool wasVisible = panel?.OpenForUse == true;
         if (wasVisible) panel.Dismiss();
         Draft result = null;
         try
@@ -24,7 +24,7 @@ partial class QuickChat
     static async System.Threading.Tasks.Task<Draft> SelectionOrFocus()
     {
         try { return await DraftCapture.Selection(); }
-        catch (Exception e) when (e is TimeoutException or System.Windows.Automation.ElementNotAvailableException or System.Runtime.InteropServices.COMException)
+        catch (Exception e) when (e is TimeoutException or NotSupportedException or System.Windows.Automation.ElementNotAvailableException or System.Runtime.InteropServices.COMException)
         {
             return new Draft("", NeedsInput: true);
         }

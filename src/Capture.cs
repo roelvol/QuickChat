@@ -14,7 +14,7 @@ internal sealed record Draft(string Text, byte[] Png = null, bool NeedsInput = f
     internal const int Limit = 100000;
     internal static Draft FromText(string text)
     {
-        if (string.IsNullOrWhiteSpace(text)) throw new CaptureException("No text found. Copy the text and use Clipboard preview.");
+        if (string.IsNullOrWhiteSpace(text)) throw new CaptureException("No text found. Copy the text and press Ctrl+Alt+V.");
         if (text.Length > Limit) throw new CaptureException("Select fewer than 100,000 characters.");
         return new Draft(text);
     }
@@ -45,10 +45,22 @@ internal static class DraftCapture
                 if (element.TryGetCurrentPattern(TextPattern.Pattern, out var value))
                 {
                     var ranges = ((TextPattern)value).GetSelection();
-                    return ranges.Length == 1 ? ranges[0].GetText(Draft.Limit + 1) : null;
+                    var parts = new System.Collections.Generic.List<string>();
+                    int remaining = Draft.Limit;
+                    foreach (var range in ranges)
+                    {
+                        var part = range.GetText(remaining + 1);
+                        if (string.IsNullOrEmpty(part)) continue;
+                        remaining -= part.Length;
+                        if (remaining < 0) throw new CaptureException("Select fewer than 100,000 characters.");
+                        parts.Add(part);
+                    }
+                    if (parts.Count > 0) return string.Join("\n", parts);
                 }
                 if (element.Current.ControlType == ControlType.Window || element.Current.ControlType == ControlType.Edit) break;
-                element = TreeWalker.ControlViewWalker.GetParent(element);
+                var parent = TreeWalker.ControlViewWalker.GetParent(element);
+                if (parent == null || parent.Current.ProcessId != element.Current.ProcessId) break;
+                element = parent;
             }
             return null;
         }).WaitAsync(TimeSpan.FromSeconds(2));
@@ -57,13 +69,32 @@ internal static class DraftCapture
     }
     internal static Draft FromClipboard()
     {
-        if (Clipboard.ContainsText()) return Draft.FromText(Clipboard.GetText());
+        // Prefer a lossless PNG representation when an app advertises both PNG and text.
+        if (Clipboard.GetDataObject() is ITypedDataObject data && ReadPng(data) is { } draft) return draft;
         if (Clipboard.ContainsImage())
         {
             using var image = Clipboard.GetImage();
-            return Draft.FromImage(image);
+            if (image != null) return Draft.FromImage(image);
         }
+        if (Clipboard.ContainsText()) return Draft.FromText(Clipboard.GetText());
         throw new CaptureException("Copy text or an image first.");
+    }
+    internal static Draft ReadPng(ITypedDataObject data)
+    {
+        foreach (var type in new[] { "PNG", "image/png" })
+        {
+            if (data.TryGetData<MemoryStream>(type, false, out var stream)) return DecodePng(stream);
+        }
+        return null;
+    }
+    internal static Draft DecodePng(MemoryStream png)
+    {
+
+        if (png.Length > 8 * 1024 * 1024) throw new CaptureException("Choose an image below 8 MB.");
+        using var copy = new MemoryStream(png.ToArray());
+        using var decoded = Image.FromStream(copy, false, true);
+        return Draft.FromImage(decoded);
+
     }
     internal static async Task<Draft> Region()
     {
