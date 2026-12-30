@@ -8,6 +8,11 @@ public partial class Companion
         try
         {
             if (!warmed || IsVisible) return 31;
+            // The test profile has no user activity. Exercise suspension even
+            // when a welcome dialog would normally keep the page awake.
+            if (!await web.CoreWebView2.TrySuspendAsync()) return 39;
+            MemoryTarget(false);
+            if (web.CoreWebView2.IsSuspended) return 34;
             Show();
             TogglePin(null, null); if (!Topmost) return 6;
             TogglePin(null, null); if (Topmost) return 7;
@@ -22,10 +27,36 @@ public partial class Companion
             options.Close();
             await System.Threading.Tasks.Task.Delay(350);
             const string text = "document.querySelector('#prompt-textarea,#mobile-composer-prompt')";
+            await browser.ExecuteScriptAsync(text + ".blur()");
+            var focus = await browser.ExecuteScriptAsync(FocusScript);
+            if (focus == "\"protected\"")
+            {
+                // A fresh profile can show a welcome dialog. Confirm the guard,
+                // then exercise focus in a separate document without that dialog.
+                if (await browser.ExecuteScriptAsync("!!document.querySelector('[aria-modal=true],dialog[open]')") != "true") return 37;
+                var fixtureScript = """
+                    (() => {
+                      const frame = document.createElement('iframe');
+                      document.body.append(frame);
+                      try {
+                        const doc = frame.contentDocument;
+                        const field = doc.createElement('textarea');
+                        field.id = 'prompt-textarea';
+                        field.value = 'draft';
+                        doc.body.append(field);
+                        const ok = (function(document){return SCRIPT;})(doc);
+                        return ok === true && doc.activeElement.value === 'draft';
+                      } finally { frame.remove(); }
+                    })()
+                    """.Replace("SCRIPT", FocusScript);
+                if (await browser.ExecuteScriptAsync(fixtureScript) != "true") return 38;
+            }
+            else if (focus != "true" || await browser.ExecuteScriptAsync(text + ".contains(document.activeElement)") != "true") return 35;
             var sample = Prepare(new Draft("sample selection"), library.Prompts[0]);
             if (!await InsertDraft(sample, pasteGeneration)) return 13;
             await System.Threading.Tasks.Task.Delay(200);
             if (await browser.ExecuteScriptAsync("(()=>{const e=" + text + ";const t=e.value||e.innerText;return t.includes('professionally')&&t.includes('sample selection')})()") != "true") return 14;
+            if (await browser.ExecuteScriptAsync(EmptyHome) != "false") return 36;
             if (!await InsertDraft(new Draft("second line"), pasteGeneration)) return 27;
             if (await browser.ExecuteScriptAsync("(()=>{const e=" + text + ";const t=e.value||e.innerText;return t.includes('sample selection')&&t.includes('second line')})()") != "true") return 28;
             if (await InsertDraft(new Draft("cancelled"), pasteGeneration - 1)) return 29;

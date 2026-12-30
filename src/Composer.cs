@@ -7,6 +7,40 @@ namespace FullBright;
 
 public partial class Companion
 {
+    const string FocusScript = """
+        (() => {
+          if (location.origin !== 'https://chatgpt.com') return false;
+          const el = document.querySelector('#prompt-textarea,#mobile-composer-prompt');
+          if (!el || !el.getClientRects().length || el.disabled || el.readOnly ||
+              !(el.isContentEditable || el.tagName === 'TEXTAREA')) return false;
+          const active = document.activeElement;
+          if (el.contains(active)) return true;
+          const modal = document.querySelector('[aria-modal=true],dialog[open]');
+          if ((modal?.getClientRects().length && !modal.contains(el)) ||
+              active?.matches('input,textarea,[contenteditable=true]')) return 'protected';
+          el.focus({preventScroll:true});
+          return el.contains(document.activeElement);
+        })()
+        """;
+
+    int focusRequest;
+    async void FocusComposer()
+    {
+        int request = ++focusRequest;
+        int session = Session;
+        try
+        {
+            for (int i = 0; i < 24; i++)
+            {
+                if (exiting || !OpenForUse || !IsActive || Hiding || request != focusRequest || session != Session) return;
+                if (web?.CoreWebView2 is not { } core || !IsChat(web.Source)) return;
+                if (await core.ExecuteScriptAsync(FocusScript) != "false") return;
+                await Task.Delay(100);
+            }
+        }
+        catch (Exception ex) { Preferences.Log("Composer focus " + ex.GetType().Name); }
+    }
+
     int pasteGeneration;
     void CancelPaste()
     {

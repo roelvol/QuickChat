@@ -4,7 +4,7 @@
  Title="FullBright Quick Chat" Width="560" Height="700" MinWidth="380" MinHeight="360"
  WindowStartupLocation="CenterScreen" WindowStyle="None" Background="#202123" FontFamily="Segoe UI">
  <WindowChrome.WindowChrome>
-  <WindowChrome CaptionHeight="30" ResizeBorderThickness="6" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
+  <WindowChrome CaptionHeight="26" ResizeBorderThickness="6" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
  </WindowChrome.WindowChrome>
  <Window.Resources>
   <Style TargetType="Button">
@@ -35,8 +35,8 @@
   </Style>
  </Window.Resources>
  <Grid>
-  <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-  <Border x:Name="Header" Padding="12,0,8,0">
+  <Grid.RowDefinitions><RowDefinition Height="28"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+  <Border x:Name="Header" Padding="10,0,6,0">
    <DockPanel LastChildFill="False">
     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
      <Border Name="Badge" Width="6" Height="6" CornerRadius="3"/>
@@ -46,7 +46,6 @@
      <Button Content="&#xE710;" ToolTip="New chat" AutomationProperties.Name="New chat" Click="NewChat"/>
      <Button x:Name="Pin" ToolTip="Keep on top" AutomationProperties.Name="Keep on top" Click="TogglePin"/>
      <Button Content="&#xE712;" ToolTip="More options" AutomationProperties.Name="More options" Click="More"/>
-     <Border Background="#45889090" Width="1" Height="14" Margin="2,0"/>
      <Button Content="&#xE8BB;" ToolTip="Hide (Esc)" AutomationProperties.Name="Hide" Click="HideChat"/>
     </StackPanel>
    </DockPanel>

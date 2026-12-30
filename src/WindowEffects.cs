@@ -8,6 +8,21 @@ using Forms = System.Windows.Forms;
 
 namespace FullBright;
 
+// Offsets are relative to the work area, in device-independent units.
+internal sealed record DisplayPlacement(double X, double Y, double Width, double Height)
+{
+    internal static int Pixels(double value, double scale, int limit) =>
+        (int)Math.Clamp(Math.Round(value * scale), 0, limit);
+
+    internal System.Drawing.Rectangle FitTo(System.Drawing.Rectangle area, double scale)
+    {
+        int width = Pixels(Width, scale, area.Width);
+        int height = Pixels(Height, scale, area.Height);
+        return new(area.Left + Pixels(X, scale, area.Width - width),
+                   area.Top + Pixels(Y, scale, area.Height - height), width, height);
+    }
+}
+
 public partial class Companion
 {
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr hwnd, int index);
@@ -38,6 +53,40 @@ public partial class Companion
         int y = Fit(area.Top, area.Height, height, center ? null : rect.Top);
         if (x != rect.Left || y != rect.Top || x + width != rect.Right || y + height != rect.Bottom)
             SetWindowPos(hwnd, IntPtr.Zero, x, y, width, height, 0x14);
+    }
+
+    [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr hwnd);
+    static double Scale(IntPtr hwnd) => Math.Max(1, GetDpiForWindow(hwnd) / 96d);
+
+    void RememberDisplay()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (!GetWindowRect(hwnd, out var r)) return;
+        var screen = Forms.Screen.FromHandle(hwnd);
+        var area = screen.WorkingArea;
+        double scale = Scale(hwnd);
+        state.Displays ??= new();
+        state.Displays[screen.DeviceName] = new((r.Left - area.Left) / scale, (r.Top - area.Top) / scale,
+            (r.Right - r.Left) / scale, (r.Bottom - r.Top) / scale);
+    }
+
+    void RestoreDisplay(bool moved)
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        var screen = Forms.Screen.FromHandle(hwnd);
+        if (state.Displays?.TryGetValue(screen.DeviceName, out var saved) == true &&
+            saved is { Width: > 0, Height: > 0 })
+        {
+            var r = saved.FitTo(screen.WorkingArea, Scale(hwnd));
+            if (GetWindowRect(hwnd, out var old) && (old.Left != r.X || old.Top != r.Y || old.Right != r.Right || old.Bottom != r.Bottom))
+                SetWindowPos(hwnd, IntPtr.Zero, r.X, r.Y, r.Width, r.Height, 0x14);
+        }
+        else EnsureVisible(moved);
+    }
+
+    internal void DisplayChanged()
+    {
+        if (OpenForUse && !exiting) EnsureVisible();
     }
 
     bool MoveToPointer()
@@ -86,7 +135,7 @@ public partial class Companion
         var target = hide ? 0 : Math.Clamp(state.Opacity, 60, 100) / 100d;
         frame = (_, _) =>
         {
-            double progress = Math.Min(clock.Elapsed.TotalMilliseconds / 90, 1);
+            double progress = Math.Min(clock.Elapsed.TotalMilliseconds / (hide ? 75 : 90), 1);
             double remaining = 1 - progress;
             Alpha(target + (start - target) * remaining * remaining);
             if (progress < 1) return;

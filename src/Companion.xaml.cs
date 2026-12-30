@@ -14,6 +14,7 @@ namespace FullBright;
 
 internal sealed class Placement
 {
+    public System.Collections.Generic.Dictionary<string, DisplayPlacement> Displays { get; set; } = new();
     public double X { get; set; }
     public double Y { get; set; }
     public double Width { get; set; } = 560;
@@ -91,6 +92,7 @@ public partial class Companion : Window
         if (probe || warming) return;
         if (WindowState == WindowState.Normal && IsLoaded)
         {
+            RememberDisplay();
             state.X = Left; state.Y = Top; state.Width = ActualWidth; state.Height = ActualHeight; state.Placed = true;
         }
         state.Write();
@@ -111,10 +113,11 @@ public partial class Companion : Window
         if (WindowState == WindowState.Normal)
         {
             bool moved = opening && state.FollowMouse && MoveToPointer();
-            EnsureVisible(moved);
+            if (opening) RestoreDisplay(moved); else EnsureVisible();
         }
         Activate();
         web?.Focus();
+        FocusComposer();
         if (opening || reversing) Fade(false); else RefreshAppearance();
     }
     internal void Shutdown()
@@ -162,22 +165,52 @@ public partial class Companion : Window
         Status.Visibility = Visibility.Visible;
         Message.Text = "ChatGPT couldn’t load. Retry from the menu or use your Edge window.";
     }
+    long lastRecovery;
+    bool recoveryPending;
+    internal static bool CanRecover(long last, long now) => last == 0 || now - last >= 60000;
+
+    void RecoverBrowser(WebView2 failed)
+    {
+        if (exiting || failed != web || recoveryPending) return;
+        if (!CanRecover(lastRecovery, Environment.TickCount64)) { Failure("repeated process exit"); return; }
+        recoveryPending = true;
+        CancelPaste();
+        // Leave the WebView2 callback before disposing its sender.
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            recoveryPending = false;
+            if (exiting || failed != web) return;
+            lastRecovery = Environment.TickCount64;
+            Preferences.Log("Recreating WebView2 after process exit");
+            ReloadBrowser();
+        }));
+    }
+
+    void ReloadBrowser()
+    {
+        CancelPaste();
+        if (web != null) { Body.Children.Remove(web); web.Dispose(); web = null; }
+        firstNavigation = true;
+        StartBrowser();
+    }
+
     async void StartBrowser()
     {
+        WebView2 instance = null;
         try
         {
-            web = new WebView2
+            instance = web = new WebView2
             {
                 CreationProperties = new CoreWebView2CreationProperties { UserDataFolder = profile },
                 DefaultBackgroundColor = state.Light ? System.Drawing.Color.White : System.Drawing.Color.FromArgb(32, 33, 35)
             };
             Body.Children.Insert(0, web);
-            await web.EnsureCoreWebView2Async();
-            if (exiting) return;
+            await instance.EnsureCoreWebView2Async();
+            if (exiting || instance != web) return;
             var core = web.CoreWebView2;
             core.SourceChanged += (_, _) =>
             {
-                if (!exiting && core == web?.CoreWebView2 && Uri.TryCreate(core.Source, UriKind.Absolute, out var uri)) TrackLocation(uri);
+                if (!exiting && instance == web && Uri.TryCreate(core.Source, UriKind.Absolute, out var uri)) TrackLocation(uri);
             };
             core.ContextMenuRequested += SelectionMenu;
             core.Settings.IsWebMessageEnabled = false;
@@ -195,12 +228,12 @@ public partial class Companion : Window
             core.ProcessFailed += (_, e) =>
             {
                 if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited ||
-                   e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) Failure("process exited");
+                   e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) RecoverBrowser(instance);
             };
             restoring = firstNavigation && !probe && ChatLocation.Start(state, library.Home) != library.Home;
             core.NavigationCompleted += async (_, e) =>
             {
-                if (exiting || core != web.CoreWebView2) return;
+                if (exiting || instance != web) return;
                 if (!e.IsSuccess && e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return;
                 if (restoring && (e.HttpStatusCode == 404 || e.HttpStatusCode == 410))
                 {
@@ -210,17 +243,31 @@ public partial class Companion : Window
                 if (!e.IsSuccess || e.HttpStatusCode >= 400) { Failure("navigation " + e.HttpStatusCode); return; }
                 FinishWarm();
                 Status.Visibility = Visibility.Collapsed;
+                if (OpenForUse && IsActive && !probe && !Hiding) { web.Focus(); FocusComposer(); }
+                else if (!IsVisible && !idleTimer.IsEnabled) IdleSoon();
                 if (probe)
                 {
                     for (int i = 0; i < 30 && !exiting; i++)
                     {
                         await System.Threading.Tasks.Task.Delay(500);
-                        if (exiting) return;
+                        if (exiting || instance != web) return;
                         try
                         {
                             if (await core.ExecuteScriptAsync("!!document.querySelector('#prompt-textarea,#mobile-composer-prompt')") == "true")
                             {
+                                if (lastRecovery != 0)
+                                {
+                                    Result?.Invoke(0);
+                                    return;
+                                }
                                 int check = await VerifyControls();
+                                if (check == 0)
+                                {
+                                    // Exercise the same recovery path without crashing a browser process.
+                                    Dismiss();
+                                    RecoverBrowser(instance);
+                                    return;
+                                }
                                 Result?.Invoke(check); return;
                             }
                         }
@@ -235,7 +282,7 @@ public partial class Companion : Window
             firstNavigation = false;
             core.Navigate(initial);
         }
-        catch (Exception ex) { Failure(ex.GetType().Name); }
+        catch (Exception ex) { if (instance == web) Failure(ex.GetType().Name); }
     }
     void HideChat(object sender, RoutedEventArgs e) => HideAnimated();
     void TogglePin(object sender, RoutedEventArgs e) { state.Pinned = !state.Pinned; ApplyStyle(); Remember(); }
@@ -270,17 +317,12 @@ public partial class Companion : Window
         Item("Paste clipboard", () => CommandRequested?.Invoke(Command.Clipboard));
         Item("Use my Edge window", edge);
 
-        Item("Reload ChatGPT", () =>
-        {
-            CancelPaste();
-            if (web != null) { Body.Children.Remove(web); web.Dispose(); }
-            StartBrowser();
-        });
+        Item("Reload ChatGPT", () => { lastRecovery = 0; ReloadBrowser(); });
         Item("Reset size and position", () =>
         {
             WindowState = WindowState.Normal;
-            var r = SystemParameters.WorkArea; Width = 560; Height = 700; Left = r.Left + (r.Width - Width) / 2; Top = r.Top + (r.Height - Height) / 2;
-            EnsureVisible(); Remember();
+            Width = 560; Height = 700;
+            EnsureVisible(true); Remember();
         });
         menu.IsOpen = true;
     }

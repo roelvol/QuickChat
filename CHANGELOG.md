@@ -1,5 +1,13 @@
 ﻿# Changelog
 
+## [0.8.0](https://github.com/roelvol/QuickChat/compare/v0.7.0...v0.8.0)
+
+- Focus the ChatGPT input on opening and protect other text fields and dialogs.
+- Remember window size and position per display, with scaling and work area bounds.
+- Retry shortcuts after wake, unlock, display changes and temporary conflicts.
+- Recreate the browser after process failure with a cooldown to prevent repeated reloads.
+- Request suspension for an idle, empty home page. Slim the title bar and shorten the hide transition.
+
 ## [0.7.0](https://github.com/roelvol/QuickChat/compare/v0.6.2...v0.7.0)
 
 - Handle rapid Alt+Enter presses and reverse in-progress fades from their current opacity.

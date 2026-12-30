@@ -63,6 +63,13 @@ internal static class Diagnostics
             Updates.Due(DateTime.UnixEpoch, DateTime.UnixEpoch.AddDays(1)),
             !Updates.Due(DateTime.UnixEpoch, DateTime.UnixEpoch.AddHours(23)),
             Updates.Due(DateTime.UnixEpoch.AddHours(1), DateTime.UnixEpoch),
+            QuickChat.IsWake(0x0218,18), QuickChat.IsWake(0x0218,7),
+            QuickChat.IsWake(0x02B1,8), !QuickChat.IsWake(0x02B1,7),
+            QuickChat.IsWake(0x007E,32), !QuickChat.IsWake(0x0312,2),
+            Companion.CanRecover(0,123), !Companion.CanRecover(1,60000), Companion.CanRecover(1,60001),
+            new DisplayPlacement(20,40,400,500).FitTo(new(-1920,0,1920,1040),1.5)==new System.Drawing.Rectangle(-1890,60,600,750),
+            new DisplayPlacement(900,800,550,600).FitTo(new(50,-800,1000,800),1)==new System.Drawing.Rectangle(500,-600,550,600),
+            new DisplayPlacement(-20,0,1200,900).FitTo(new(0,30,800,700),2)==new System.Drawing.Rectangle(0,30,800,700),
             ReleaseChecks()
         };
         return Array.IndexOf(tests, false) + 1;

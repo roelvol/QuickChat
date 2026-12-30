@@ -82,8 +82,9 @@ public partial class Companion
     {
         try
         {
-            if (web?.CoreWebView2 is { } core) core.MemoryUsageTargetLevel = idle ?
-                CoreWebView2MemoryUsageTargetLevel.Low : CoreWebView2MemoryUsageTargetLevel.Normal;
+            if (web?.CoreWebView2 is not { } core) return;
+            if (!idle && core.IsSuspended) core.Resume();
+            core.MemoryUsageTargetLevel = idle ? CoreWebView2MemoryUsageTargetLevel.Low : CoreWebView2MemoryUsageTargetLevel.Normal;
         }
         catch (Exception e) { Preferences.Log("WebView memory target " + e.GetType().Name); }
     }
@@ -92,10 +93,35 @@ public partial class Companion
         ++Session;
         if (!probe) idleTimer.Start();
     }
-    void OnIdle(object sender, EventArgs args)
+    // Only suspend an empty home page. Never pause active conversations.
+    const string EmptyHome = """
+        (() => {
+          if (location.origin !== 'https://chatgpt.com' || location.pathname !== '/' || location.search) return false;
+          const el = document.querySelector('#prompt-textarea,#mobile-composer-prompt');
+          return !!el && !(el.value || el.innerText || '').trim() &&
+            !document.querySelector('article, audio, video, [data-message-author-role], [data-testid="stop-button"], [aria-modal=true], form img, form [role=progressbar]');
+        })()
+        """;
+
+    async Task SuspendHome()
+    {
+        int session = Session;
+        var view = web;
+        try
+        {
+            if (view?.CoreWebView2 is not { } core || !IsChat(view.Source) || core.IsDocumentPlayingAudio) return;
+            if (await core.ExecuteScriptAsync(EmptyHome) != "true") return;
+            if (exiting || view != web || IsVisible || session != Session || core.IsDocumentPlayingAudio) return;
+            if (await core.TrySuspendAsync() && !exiting && view == web && IsVisible) core.Resume();
+        }
+        catch (Exception ex) { Preferences.Log("Idle WebView " + ex.GetType().Name); }
+    }
+    async void OnIdle(object sender, EventArgs args)
     {
         idleTimer.Stop();
-        if (!exiting && !IsVisible) MemoryTarget(true);
+        if (exiting || IsVisible) return;
+        MemoryTarget(true);
+        await SuspendHome();
     }
 
     internal void TrackLocation(Uri uri)

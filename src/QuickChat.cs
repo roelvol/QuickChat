@@ -221,6 +221,7 @@ partial class QuickChat : Form
     }
     protected override void WndProc(ref Message m)
     {
+        if (shortcuts != null && IsWake(m.Msg, unchecked((int)m.WParam.ToInt64()))) ScheduleRecovery(true);
         if (tray != null && (m.Msg == NativeMessage || m.Msg == EdgeMessage)) { Choose(m.Msg == EdgeMessage); return; }
         if (m.Msg == UpgradeMessage && tray != null) { upgrading = true; Application.ExitThread(); return; }
         if (tray != null && m.Msg == ToggleMessage) { Toggle(); return; }
@@ -281,6 +282,8 @@ partial class QuickChat : Form
                 try
                 {
                     Preferences.Log("Starting " + FullBright.Updates.Current.ToString(3));
+                    q.recovery.Tick += q.RecoverKeys;
+                    if (!WTSRegisterSessionNotification(q.Handle, 0)) Preferences.Log("Session notifications unavailable");
                     var keys = Preferences.Load();
                     if (q.Bind(keys, FullBright.Workflows.Load(keys)).Length > 0) q.tray.ShowBalloonTip(5000, "Quick Chat", "A shortcut is in use. Right-click this icon to change it.", ToolTipIcon.Warning);
                     bool migrate = Array.IndexOf(args, "--migrate") >= 0;
@@ -294,6 +297,8 @@ partial class QuickChat : Form
                 }
                 finally
                 {
+                    WTSUnRegisterSessionNotification(q.Handle);
+                    q.recovery.Dispose();
                     q.panel?.Shutdown();
                     q.poll.Dispose();
                     q.updates.Dispose();
