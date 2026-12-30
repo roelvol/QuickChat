@@ -9,7 +9,8 @@ namespace FullBright;
 
 internal partial class DraftReview : UserControl
 {
-    readonly Draft draft;
+    Draft draft;
+    readonly SavedPrompt requested;
     readonly Action close;
     readonly Func<Draft, Task<bool>> insert;
     static readonly string[] Tasks = ["Original", "Rewrite", "Summarise", "Translate", "Explain"];
@@ -42,7 +43,7 @@ internal partial class DraftReview : UserControl
     internal DraftReview(Draft draft, Func<Draft, Task<bool>> insert, Action close, Workflows library, SavedPrompt prompt)
     {
         InitializeComponent();
-        this.draft = draft; this.insert = insert; this.close = close;
+        this.draft = draft; requested = prompt; this.insert = insert; this.close = close;
         Notice.Text = draft.Png == null ? "Edit locally. Adding puts the text in the composer for you to send." : "Adding uploads the image to ChatGPT. You still choose when to send the message.";
         if (draft.Png != null)
         {
@@ -57,6 +58,13 @@ internal partial class DraftReview : UserControl
         Input.Text = prompt?.Render(draft.Text) ?? draft.Text;
         lastTemplate = Input.Text;
         Input.ContextMenu = BuildContextMenu();
+        if (draft.NeedsInput)
+        {
+            SetManual(true);
+            Notice.Text = "The app didn’t provide selected text. Paste it below to continue.";
+            ContinuePrompt.Content = prompt == null ? "Preview" : "Preview " + prompt.Name;
+            Loaded += delegate { if (this.draft.NeedsInput) ManualText.Focus(); };
+        }
         foreach (var task in Tasks)
         {
             var button = new Button { Content = task };
@@ -67,6 +75,23 @@ internal partial class DraftReview : UserControl
             };
             Actions.Children.Add(button);
         }
+    }
+    void SetManual(bool manual)
+    {
+        SourcePanel.Visibility = manual ? Visibility.Visible : Visibility.Collapsed;
+        Input.Visibility = Actions.Visibility = LibraryBar.Visibility = Add.Visibility = CopyButton.Visibility = manual ? Visibility.Collapsed : Visibility.Visible;
+    }
+    void PreviewManual(object sender, RoutedEventArgs args)
+    {
+        if (string.IsNullOrWhiteSpace(ManualText.Text)) { Error.Text = "Paste or type your source text first."; return; }
+        draft = Draft.FromText(ManualText.Text);
+        ManualText.Clear();
+        SetManual(false);
+        Error.Text = "";
+        Notice.Text = "Review and edit your draft before adding it to ChatGPT.";
+        Input.Text = requested?.Render(draft.Text) ?? draft.Text;
+        lastTemplate = Input.Text;
+        Input.Focus();
     }
     ContextMenu BuildContextMenu()
     {

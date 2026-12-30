@@ -18,7 +18,7 @@ Select text in a supported Windows app and use a shortcut below. Review or edit 
 
 Open **More → Settings → Prompts** to create, edit, reorder, remove or reassign up to 32 prompts. Use `{text}` once to position a selection. Without it, the selection follows the instructions. Choose **Off** to free a shortcut, including combinations used for AltGr input on some keyboards.
 
-Right-click selected text on the native ChatGPT page or in a draft preview to apply prompts. Other apps retain their own right-click menus. **More → Use a saved prompt** opens a blank preview. For apps without accessible selections, copy text and press Ctrl+Alt+V, then choose a prompt and click **Apply**.
+Right-click selected text on the native ChatGPT page or in a draft preview to apply prompts. Other apps retain their own right-click menus. **More → Use a saved prompt** opens a blank preview. If an app doesn’t expose the selection, paste source text into the local prompt preview. Alternatively, copy text, press Ctrl+Alt+V, choose a prompt and click **Apply**.
 
 In **Settings → Window**, choose an accent, theme and optional model ID. A model ID adds a model query parameter to new ChatGPT links. Support depends on ChatGPT and your account. Verify the model in ChatGPT, or leave this blank to use its default.
 

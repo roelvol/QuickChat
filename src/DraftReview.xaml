@@ -13,11 +13,16 @@
   <StackPanel Margin="20">
    <TextBlock Text="Review before adding" FontSize="21" FontWeight="SemiBold"/>
    <TextBlock Name="Notice" Margin="0,6,0,14" TextWrapping="Wrap" Foreground="#436560"/>
+   <StackPanel Name="SourcePanel" Visibility="Collapsed" Margin="0,0,0,12">
+    <TextBlock Text="Source text" FontWeight="SemiBold" Margin="0,0,0,4"/>
+    <TextBox Name="ManualText" AcceptsReturn="True" TextWrapping="Wrap" Height="98" Padding="6" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Source text" MaxLength="100000"/>
+    <Button Name="ContinuePrompt" Content="Preview" Click="PreviewManual" HorizontalAlignment="Left" Margin="0,6"/>
+   </StackPanel>
    <Border Name="ImageFrame" Background="White" Padding="6" Margin="0,0,0,10">
     <Image Name="Picture" MaxHeight="240" Stretch="Uniform"/>
    </Border>
    <WrapPanel Name="Actions" Margin="0,0,0,8"/>
-   <DockPanel Margin="0,0,0,10">
+   <DockPanel Name="LibraryBar" Margin="0,0,0,10">
     <Button DockPanel.Dock="Right" Name="UsePrompt" Content="Apply" Click="ApplyPrompt" Margin="8,0,0,0"/>
     <ComboBox Name="PromptPicker" DisplayMemberPath="Name" AutomationProperties.Name="Saved prompts" Height="32" VerticalContentAlignment="Center"/>
    </DockPanel>
@@ -26,7 +31,7 @@
    <TextBlock Name="Error" Foreground="#99382B" TextWrapping="Wrap" Margin="0,8"/>
    <WrapPanel>
     <Button Name="Add" Content="Add to ChatGPT" Background="#125949" Foreground="White" Click="Insert"/>
-    <Button Content="Copy" Click="CopyDraft"/>
+    <Button Name="CopyButton" Content="Copy" Click="CopyDraft"/>
     <Button Content="Discard" Click="Cancel"/>
    </WrapPanel>
   </StackPanel>

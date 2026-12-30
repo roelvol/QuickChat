@@ -21,6 +21,13 @@ public partial class Companion
             Review(new Draft("sample selection"), library.Prompts[0]);
             if (review.Input.Text.Replace("\r", "") != library.Prompts[0].Render("sample selection")) return 27;
             CloseReview();
+            Review(new Draft("", NeedsInput: true), library.Prompts[1]);
+            await System.Threading.Tasks.Task.Delay(100);
+            if (review.Add.IsVisible || !review.ManualText.IsVisible) return 28;
+            review.ManualText.Text = "Manual text";
+            review.ContinuePrompt.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            if (!review.Input.Text.Contains("Manual text") || !review.Input.Text.Contains("reply")) return 29;
+            CloseReview();
             var sample = new Draft("Quick Chat test draft");
             Review(sample);
             if (review == null || web.IsVisible) return 12;

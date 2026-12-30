@@ -9,7 +9,7 @@ using System.Windows.Forms;
 
 internal sealed class CaptureException(string message) : Exception(message) { }
 
-internal sealed record Draft(string Text, byte[] Png = null)
+internal sealed record Draft(string Text, byte[] Png = null, bool NeedsInput = false)
 {
     internal const int Limit = 100000;
     internal static Draft FromText(string text)
@@ -38,13 +38,22 @@ internal static class DraftCapture
         string text = await Task.Run(() =>
         {
             var element = AutomationElement.FocusedElement;
-            if (element == null || element.Current.IsPassword || !element.TryGetCurrentPattern(TextPattern.Pattern, out var value)) return null;
-            var ranges = ((TextPattern)value).GetSelection();
-            if (ranges.Length != 1 || window != GetForegroundWindow()) return null;
-            return ranges[0].GetText(Draft.Limit + 1);
+            // Browser text may belong to a containing document rather than the focused child.
+            for (int depth = 0; depth < 6 && element != null; depth++)
+            {
+                if (element.Current.IsPassword || window != GetForegroundWindow()) return null;
+                if (element.TryGetCurrentPattern(TextPattern.Pattern, out var value))
+                {
+                    var ranges = ((TextPattern)value).GetSelection();
+                    return ranges.Length == 1 ? ranges[0].GetText(Draft.Limit + 1) : null;
+                }
+                if (element.Current.ControlType == ControlType.Window || element.Current.ControlType == ControlType.Edit) break;
+                element = TreeWalker.ControlViewWalker.GetParent(element);
+            }
+            return null;
         }).WaitAsync(TimeSpan.FromSeconds(2));
         if (window != GetForegroundWindow()) return null;
-        return Draft.FromText(text);
+        return string.IsNullOrWhiteSpace(text) ? new Draft("", NeedsInput: true) : Draft.FromText(text);
     }
     internal static Draft FromClipboard()
     {
