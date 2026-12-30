@@ -35,7 +35,7 @@ internal partial class SettingsWindow : Window
         var taken = library.AllKeys(keys).Where((k, i) => !active[i] && k != "Off").ToArray();
         if (taken.Length != 0) Error.Text = "Unavailable: " + string.Join(", ", taken);
         Login.IsChecked = LoginShortcut.Enabled;
-        Populate(new SettingsBackup(1, keys, library, state.Opacity, state.Animate, state.FollowMouse, state.Light, state.Pinned, state.AutoHide, state.Preload, state.Restore, state.Peek));
+        Populate(new SettingsBackup(1, keys, library, state.Opacity, state.Animate, state.FollowMouse, state.Light, state.Pinned, state.AutoHide, state.Preload, state.Restore, state.Peek, state.CheckDaily));
     }
     void MoveUp(object sender, RoutedEventArgs e) => MoveSelected(-1);
     void MoveDown(object sender, RoutedEventArgs e) => MoveSelected(1);
@@ -57,6 +57,7 @@ internal partial class SettingsWindow : Window
         Pinned.IsChecked = data.Pinned;
         AutoHide.IsChecked = data.AutoHide;
         Peek.IsChecked = data.Peek;
+        CheckDaily.IsChecked = data.CheckDaily;
         Restore.IsChecked = data.Restore;
         Preload.IsChecked = data.Preload;
         Model.Text = data.Library.Model;
@@ -113,7 +114,7 @@ internal partial class SettingsWindow : Window
     {
         var keys = selectors.Select(x => (string)x.SelectedItem).ToArray();
         var library = new Workflows(new(prompts), (string)Accent.SelectedItem, Model.Text.Trim());
-        return new SettingsBackup(1, keys, library, (int)Level.Value, Animation.IsChecked == true, Follow.IsChecked == true, Light.IsChecked == true, Pinned.IsChecked == true, AutoHide.IsChecked == true, Preload.IsChecked == true, Restore.IsChecked == true, Peek.IsChecked == true).Checked();
+        return new SettingsBackup(1, keys, library, (int)Level.Value, Animation.IsChecked == true, Follow.IsChecked == true, Light.IsChecked == true, Pinned.IsChecked == true, AutoHide.IsChecked == true, Preload.IsChecked == true, Restore.IsChecked == true, Peek.IsChecked == true, CheckDaily.IsChecked == true).Checked();
     }
     void Save(object sender, RoutedEventArgs args)
     {

@@ -9,7 +9,7 @@
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <DebugType>embedded</DebugType>
-    <Version>0.6.2</Version>
+    <Version>0.7.0</Version>
     <Product>FullBright Quick Chat</Product>
     <ApplicationIcon>QuickChat.ico</ApplicationIcon>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>

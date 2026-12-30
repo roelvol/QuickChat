@@ -78,6 +78,30 @@ partial class QuickChat : Form
     }
     IntPtr chat;
     bool wantVisible;
+    readonly Timer updates = new();
+    void ScheduleChecks()
+    {
+        updates.Stop();
+        if (!state.CheckDaily || !FullBright.Updates.IsInstalled) return;
+        updates.Interval = 30000;
+        updates.Start();
+    }
+    async void CheckRelease(object sender, EventArgs args)
+    {
+        updates.Interval = 3600000;
+        if (!FullBright.Updates.Due(state.LastCheckUtc, DateTime.UtcNow)) return;
+        try
+        {
+            var release = await FullBright.Updates.Check();
+            if (IsDisposed || !state.CheckDaily || upgrading) return;
+            state.LastCheckUtc = DateTime.UtcNow;
+            state.Write();
+            if (release != null && release.Version > FullBright.Updates.Current)
+                tray.ShowBalloonTip(5000, "Quick Chat " + release.Version, "Open Settings → Updates & backup to install.", ToolTipIcon.Info);
+        }
+        catch (Exception ex) { Preferences.Log("Update check " + ex.GetType().Name); }
+    }
+
     Timer poll = new Timer { Interval = 150 };
     readonly Stopwatch elapsed = new Stopwatch();
     System.Collections.Generic.HashSet<IntPtr> existing = new System.Collections.Generic.HashSet<IntPtr>();
@@ -89,6 +113,7 @@ partial class QuickChat : Form
         state.Edge = edge; state.Write();
         if (edge)
         {
+            if (!Tracked && !poll.Enabled) Recover(false);
             if (Tracked) RestoreEdge();
             else if (poll.Enabled) wantVisible = true;
             else ToggleEdge();
@@ -122,7 +147,7 @@ partial class QuickChat : Form
     void Toggle()
     {
         if (state.Edge) { ToggleEdge(); return; }
-        if (panel != null && panel.OpenForUse && !panel.Hiding && panel.WindowState != System.Windows.WindowState.Minimized) panel.HideAnimated();
+        if (PanelShown) panel.HideAnimated();
         else ShowPanel();
     }
     void RestoreEdge()
@@ -255,19 +280,23 @@ partial class QuickChat : Form
                 q.tray.Visible = true;
                 try
                 {
-                    Preferences.Log("Starting 0.6.2");
-                    q.Recover(Array.IndexOf(args, "--migrate") >= 0);
+                    Preferences.Log("Starting " + FullBright.Updates.Current.ToString(3));
                     var keys = Preferences.Load();
                     if (q.Bind(keys, FullBright.Workflows.Load(keys)).Length > 0) q.tray.ShowBalloonTip(5000, "Quick Chat", "A shortcut is in use. Right-click this icon to change it.", ToolTipIcon.Warning);
+                    bool migrate = Array.IndexOf(args, "--migrate") >= 0;
+                    if (migrate || q.state.Edge || request == EdgeMessage) q.Recover(migrate);
                     if (request == ToggleMessage) q.Toggle();
                     else if (request != 0) q.Choose(request == EdgeMessage);
                     else q.BeginInvoke(new Action(q.WarmOnStart));
+                    q.updates.Tick += q.CheckRelease;
+                    q.ScheduleChecks();
                     Application.Run();
                 }
                 finally
                 {
                     q.panel?.Shutdown();
                     q.poll.Dispose();
+                    q.updates.Dispose();
                     if (q.Tracked && !q.upgrading && !IsWindowVisible(q.chat)) ShowWindow(q.chat, 4);
                     q.ReleaseKeys();
                     q.tray.Visible = false;

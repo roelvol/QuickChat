@@ -1,5 +1,13 @@
 ﻿# Changelog
 
+## [0.7.0](https://github.com/roelvol/QuickChat/compare/v0.6.2...v0.7.0)
+
+- Handle rapid Alt+Enter presses and reverse in-progress fades from their current opacity.
+- Skip the Edge window scan during normal native startup and reuse one idle timer to request lower WebView2 memory use after 12 seconds hidden.
+- Keep the window inside the monitor work area using native pixel coordinates after moving between displays.
+- Preserve the saved conversation during initial redirects and temporary chat navigation. Skip unchanged placement writes.
+- Move Settings to the ⋯ menu and offer daily GitHub release notifications under Updates & backup. Installation stays manual.
+
 ## [0.6.2](https://github.com/roelvol/QuickChat/compare/v0.6.1...v0.6.2)
 
 - Added tap or hold for Alt+Enter, auto-hide when unpinned, off-screen preloading and last conversation restore.

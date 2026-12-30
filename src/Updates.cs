@@ -24,6 +24,8 @@ internal static class Updates
     internal static bool IsInstalled => string.Equals(Environment.ProcessPath, Installed, StringComparison.OrdinalIgnoreCase);
     static Updates() => Client.DefaultRequestHeaders.UserAgent.ParseAdd("FullBright-QuickChat/" + Current);
 
+    internal static bool Due(DateTime last, DateTime now) => last > now || now - last >= TimeSpan.FromDays(1);
+
     internal static Release Parse(string json)
     {
         using var doc = JsonDocument.Parse(json);

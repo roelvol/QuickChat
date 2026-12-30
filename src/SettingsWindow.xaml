@@ -79,7 +79,8 @@
     <TextBlock TextWrapping="Wrap" Margin="0,8" Text="The JSON file includes your prompts in plain text, shortcuts and window preferences. It excludes chats, sign-in details, monitor position and startup. Review imports before saving."/>
     <WrapPanel Margin="0,6"><Button Padding="14,6" Click="Export" Content="Export JSON"/><Button Padding="14,6" Margin="8,0" Click="Import" Content="Import JSON"/></WrapPanel>
     <Separator Margin="0,20"/>
-    <TextBlock Text="Quick Chat 0.6.2" FontSize="17" FontWeight="SemiBold"/>
+    <TextBlock Text="Quick Chat 0.7.0" FontSize="17" FontWeight="SemiBold"/>
+    <CheckBox Name="CheckDaily" Content="Check GitHub daily and notify me" Margin="0,8,0,0"/>
     <WrapPanel Margin="0,12"><Button Content="Check for updates" Name="Check" Click="CheckUpdates" Padding="12,6"/><Button Content="GitHub releases" Click="ViewTags" Margin="6,0" Padding="12,6"/></WrapPanel>
     <Button Content="Install and restart" Name="Install" Visibility="Collapsed" Click="InstallUpdate" Padding="12,6" HorizontalAlignment="Left" Margin="0,0,0,10"/>
     <TextBlock TextWrapping="Wrap" Name="UpdateStatus" Text="Updates install on request. Restarting closes unsent drafts."/>

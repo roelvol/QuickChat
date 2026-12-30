@@ -25,8 +25,10 @@ public partial class Companion
 {
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr handle, out int pid);
-    int activity;
+    internal int Session { get; private set; }
+    readonly System.Windows.Threading.DispatcherTimer idleTimer = new() { Interval = TimeSpan.FromSeconds(12) };
     bool warmed;
+    bool restoring;
     bool firstNavigation = true;
 
     // Create the WebView host without activating the window or flashing a taskbar button.
@@ -67,9 +69,9 @@ public partial class Companion
     async void LostActivation(object sender, EventArgs args)
     {
         if (probe || warming || exiting || !IsVisible || !state.AutoHide || Topmost) return;
-        int original = activity;
+        int original = Session;
         await Task.Delay(150);
-        if (exiting || IsActive || activity != original || Hiding) return;
+        if (exiting || IsActive || Session != original || Hiding) return;
         var target = GetForegroundWindow();
         if (target == IntPtr.Zero) return;
         GetWindowThreadProcessId(target, out int pid);
@@ -85,19 +87,23 @@ public partial class Companion
         }
         catch (Exception e) { Preferences.Log("WebView memory target " + e.GetType().Name); }
     }
-    async void IdleSoon()
+    void IdleSoon()
     {
-        if (probe) return;
-        int current = ++activity;
-        await Task.Delay(TimeSpan.FromSeconds(30));
-        if (!exiting && current == activity && !IsVisible) MemoryTarget(true);
+        ++Session;
+        if (!probe) idleTimer.Start();
+    }
+    void OnIdle(object sender, EventArgs args)
+    {
+        idleTimer.Stop();
+        if (!exiting && !IsVisible) MemoryTarget(true);
     }
 
     internal void TrackLocation(Uri uri)
     {
         if (probe || !IsChat(uri)) return;
         var path = state.Restore ? ChatLocation.PathFor(uri) : null;
-        if (path == null && uri.AbsolutePath != "/" && state.Restore) return;
+        // Ignore temporary chats and sign-in redirects during restoration.
+        if (path == null && state.Restore && (warming || restoring || uri.AbsolutePath != "/" || uri.Query.Length != 0)) return;
         if (state.LastPath == path) return;
         state.LastPath = path;
         state.Write();

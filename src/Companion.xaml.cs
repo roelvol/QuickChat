@@ -21,6 +21,8 @@ internal sealed class Placement
     public bool AutoHide { get; set; } = true;
     public bool Preload { get; set; } = true;
     public bool Restore { get; set; } = true;
+    public bool CheckDaily { get; set; }
+    public DateTime LastCheckUtc { get; set; }
     public bool Peek { get; set; } = true;
     public string LastPath { get; set; }
     public bool Pinned { get; set; }
@@ -37,13 +39,17 @@ internal sealed class Placement
         catch (Exception ex) { Preferences.Log("Window preferences " + ex.GetType().Name); }
         return new();
     }
+    string lastSaved;
     internal void Write()
     {
         try
         {
+            string json = JsonSerializer.Serialize(this);
+            if (json == lastSaved && File.Exists(FileName)) return;
             Directory.CreateDirectory(Preferences.Folder);
-            File.WriteAllText(FileName + ".tmp", JsonSerializer.Serialize(this));
+            File.WriteAllText(FileName + ".tmp", json);
             File.Move(FileName + ".tmp", FileName, true);
+            lastSaved = json;
         }
         catch (Exception ex) { Preferences.Log("Saving placement " + ex.GetType().Name); }
     }
@@ -74,21 +80,11 @@ public partial class Companion : Window
         }
         ApplyStyle();
         SourceInitialized += delegate { EnsureVisible(); };
+        idleTimer.Tick += OnIdle;
         Deactivated += LostActivation;
         ContentRendered += delegate { if (web == null) StartBrowser(); };
         Closing += (_, e) => { if (!exiting) { e.Cancel = true; Dismiss(); } };
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; HideAnimated(); } };
-    }
-    void EnsureVisible()
-    {
-        var hwnd = new WindowInteropHelper(this).Handle;
-        var source = HwndSource.FromHwnd(hwnd);
-        var scale = source.CompositionTarget.TransformToDevice;
-        var area = System.Windows.Forms.Screen.FromHandle(hwnd).WorkingArea;
-        Width = Math.Min(Width, area.Width / scale.M11);
-        Height = Math.Min(Height, area.Height / scale.M22);
-        Left = Math.Clamp(Left, area.Left / scale.M11, Math.Max(area.Left / scale.M11, area.Right / scale.M11 - Width));
-        Top = Math.Clamp(Top, area.Top / scale.M22, Math.Max(area.Top / scale.M22, area.Bottom / scale.M22 - Height));
     }
     void Remember()
     {
@@ -104,23 +100,26 @@ public partial class Companion : Window
     {
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         FinishWarm();
-        ++activity;
+        ++Session;
+        idleTimer.Stop();
         MemoryTarget(false);
         bool opening = !IsVisible;
+        bool reversing = Hiding;
         StopFade();
+        if (opening && CanAnimate) Alpha(.35);
         Show();
         if (WindowState == WindowState.Normal)
         {
-            if (opening && state.FollowMouse) MoveToPointer();
-            EnsureVisible();
+            bool moved = opening && state.FollowMouse && MoveToPointer();
+            EnsureVisible(moved);
         }
         Activate();
         web?.Focus();
-        if (opening) Fade(false); else RefreshAppearance();
+        if (opening || reversing) Fade(false); else RefreshAppearance();
     }
     internal void Shutdown()
     {
-        StopFade(); Remember(); exiting = true;
+        idleTimer.Stop(); StopFade(); Remember(); exiting = true;
         web?.Dispose(); Close();
     }
     void ApplyStyle()
@@ -198,7 +197,7 @@ public partial class Companion : Window
                 if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited ||
                    e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) Failure("process exited");
             };
-            bool restoring = firstNavigation && !probe && ChatLocation.Start(state, library.Home) != library.Home;
+            restoring = firstNavigation && !probe && ChatLocation.Start(state, library.Home) != library.Home;
             core.NavigationCompleted += async (_, e) =>
             {
                 if (exiting || core != web.CoreWebView2) return;
@@ -250,7 +249,6 @@ public partial class Companion : Window
         web?.CoreWebView2?.Navigate(library.Home);
     }
     internal Action<Command> CommandRequested;
-    void OpenSettings(object sender, RoutedEventArgs args) => settings();
     void More(object sender, RoutedEventArgs e)
     {
         var menu = new ContextMenu { PlacementTarget = (Button)sender, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
@@ -258,6 +256,7 @@ public partial class Companion : Window
         {
             var item = new MenuItem { Header = label }; item.Click += delegate { action(); }; menu.Items.Add(item);
         }
+        Item("Settings…", settings);
         var prompts = new MenuItem { Header = "Insert prompt" };
         foreach (var prompt in library.Prompts)
         {

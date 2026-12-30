@@ -56,6 +56,13 @@ internal static class Diagnostics
             ChatLocation.PathFor(new Uri("https://chatgpt.com/g/g-example/c/12345678"))!=null,
             !ChatLocation.Valid("//example.com/c/12345678"),
             ChatLocation.Start(new Placement{LastPath="/c/12345678",Restore=false},"home")=="home",
+            Companion.Fit(-1920,1920,800,null)==-1360,
+            Companion.Fit(-1920,1920,800,400)==-800,
+            Companion.Fit(40,1080,1200,0)==40,
+            Companion.Fit(1200,1600,640,1290)==1290,
+            Updates.Due(DateTime.UnixEpoch, DateTime.UnixEpoch.AddDays(1)),
+            !Updates.Due(DateTime.UnixEpoch, DateTime.UnixEpoch.AddHours(23)),
+            Updates.Due(DateTime.UnixEpoch.AddHours(1), DateTime.UnixEpoch),
             ReleaseChecks()
         };
         return Array.IndexOf(tests, false) + 1;

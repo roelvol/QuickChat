@@ -75,7 +75,7 @@ internal sealed record Workflows(List<SavedPrompt> Prompts, string Accent = "Min
 }
 
 // Deliberately excludes account data, browser storage, drafts and Windows startup.
-internal sealed record SettingsBackup(int Schema, string[] Keys, Workflows Library, int Opacity, bool Animate, bool FollowMouse, bool Light, bool Pinned, bool AutoHide = true, bool Preload = true, bool Restore = true, bool Peek = true)
+internal sealed record SettingsBackup(int Schema, string[] Keys, Workflows Library, int Opacity, bool Animate, bool FollowMouse, bool Light, bool Pinned, bool AutoHide = true, bool Preload = true, bool Restore = true, bool Peek = true, bool CheckDaily = false)
 {
     internal SettingsBackup Checked()
     {

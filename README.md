@@ -8,9 +8,9 @@ A Windows companion for ChatGPT with a resizable WPF window and a WebView2 brows
 
 Tap Alt+Enter to toggle the native window. Hold both keys for 350 ms or more to peek from a hidden window, then release either key to hide it. Holding while the window is already open keeps it open. Alt+Space remains an ordinary toggle.
 
-The native window hides when focus moves to another application unless pinned. In **Settings → Window**, you can switch off automatic hiding, peeking, preloading or conversation restore individually. The Edge fallback keeps its regular toggle behavior.
+The native window hides when focus moves to another application unless pinned. Open **⋯ → Settings** or right-click the tray icon. In **Settings → Window**, you can switch off automatic hiding, peeking, preloading or conversation restore individually. The Edge fallback keeps its regular toggle behavior.
 
-At tray startup the native window can load ChatGPT in the background. After 30 seconds hidden, Quick Chat asks WebView2 to lower memory use without suspending active conversations. Preloading uses more resources up front than leaving the browser closed.
+At tray startup the native window can load ChatGPT in the background. After 12 seconds hidden, Quick Chat asks WebView2 to lower memory use without suspending active conversations. Preloading uses more resources up front than leaving the browser closed.
 
 When restore is enabled, Quick Chat saves the path of a normal ChatGPT conversation locally in window.json, excluding query parameters and fragments. The path can identify the conversation. Disabling restore clears it. New Chat clears the previous path. Restore needs an accessible conversation and a signed-in profile. It does not save unsent drafts or recover a conversation from an older app version that never saved a path.
 
@@ -32,7 +32,7 @@ Right-click selected text on the native ChatGPT page to paste it or apply a prom
 
 In **Settings → Window**, choose an accent, theme and optional model ID. A model ID adds a model query parameter to new ChatGPT links. Support depends on ChatGPT and your account. Verify the model in ChatGPT, or leave this blank to use its default.
 
-**Updates & backup** exports prompts in plain text, shortcut mappings, model and appearance preferences. Keep backups private. Import stages changes for review until you save. Sign-in data, chats, drafts, monitor position and Windows startup are excluded. Select **Check for updates** to check stable GitHub releases. If a newer compatible build is available, **Install and restart** downloads and replaces the installed executable. Save any drafts first. The updater checks the release URL, size, GitHub asset SHA-256 digest and product version, then keeps the previous executable for manual recovery. The digest comes from the same GitHub release and is not an independent code signature.
+**Updates & backup** exports prompts in plain text, shortcut mappings, model and appearance preferences. Keep backups private. Import stages changes for review until you save. Sign-in data, chats, drafts, monitor position and Windows startup are excluded. Turn on **Check GitHub daily and notify me** for optional background checks while the installed app is running. This sends a release request to GitHub with the app version. Installation always requires confirmation. Select **Check for updates** to check stable GitHub releases. If a newer compatible build is available, **Install and restart** downloads and replaces the installed executable. Save any drafts first. The updater checks the release URL, size, GitHub asset SHA-256 digest and product version, then keeps the previous executable for manual recovery. The digest comes from the same GitHub release and is not an independent code signature.
 
 ## Shortcuts
 
