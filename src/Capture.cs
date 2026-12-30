@@ -1,0 +1,124 @@
+﻿using System;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using System.Windows.Automation;
+using System.Windows.Forms;
+
+internal sealed class CaptureException(string message) : Exception(message) { }
+
+internal sealed record Draft(string Text, byte[] Png = null)
+{
+    internal const int Limit = 100000;
+    internal static Draft FromText(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) throw new CaptureException("No text found. Copy the text and use Clipboard preview.");
+        if (text.Length > Limit) throw new CaptureException("Select fewer than 100,000 characters.");
+        return new Draft(text);
+    }
+    internal static Draft FromImage(Image image)
+    {
+        if (image == null || !ValidDimensions(image.Width, image.Height)) throw new CaptureException("Choose a smaller image or region.");
+        using var buffer = new MemoryStream();
+        image.Save(buffer, ImageFormat.Png);
+        if (buffer.Length > 8 * 1024 * 1024) throw new CaptureException("Select a smaller area. The image is over 8 MB.");
+        return new Draft("", buffer.ToArray());
+    }
+    internal static bool ValidDimensions(int width, int height) => width > 0 && height > 0 && (long)width * height <= 16000000;
+}
+
+internal static class DraftCapture
+{
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    internal static async Task<Draft> Selection()
+    {
+        var window = GetForegroundWindow();
+        string text = await Task.Run(() =>
+        {
+            var element = AutomationElement.FocusedElement;
+            if (element == null || element.Current.IsPassword || !element.TryGetCurrentPattern(TextPattern.Pattern, out var value)) return null;
+            var ranges = ((TextPattern)value).GetSelection();
+            if (ranges.Length != 1 || window != GetForegroundWindow()) return null;
+            return ranges[0].GetText(Draft.Limit + 1);
+        }).WaitAsync(TimeSpan.FromSeconds(2));
+        if (window != GetForegroundWindow()) return null;
+        return Draft.FromText(text);
+    }
+    internal static Draft FromClipboard()
+    {
+        if (Clipboard.ContainsText()) return Draft.FromText(Clipboard.GetText());
+        if (Clipboard.ContainsImage())
+        {
+            using var image = Clipboard.GetImage();
+            return Draft.FromImage(image);
+        }
+        throw new CaptureException("Copy text or an image first.");
+    }
+    internal static async Task<Draft> Region()
+    {
+        using var picker = new RegionPicker();
+        if (picker.ShowDialog() != DialogResult.OK) return null;
+        var rect = picker.Selection;
+        if (!Draft.ValidDimensions(rect.Width, rect.Height)) throw new CaptureException("Select a smaller region.");
+        await Task.Delay(100);
+        using var bitmap = new Bitmap(rect.Width, rect.Height, PixelFormat.Format24bppRgb);
+        using (var g = Graphics.FromImage(bitmap)) g.CopyFromScreen(rect.Location, Point.Empty, rect.Size);
+        return Draft.FromImage(bitmap);
+    }
+}
+
+internal sealed class RegionPicker : Form
+{
+    Point? origin;
+    Rectangle area;
+    internal Rectangle Selection { get; private set; }
+    internal RegionPicker()
+    {
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.Manual;
+        AutoScaleMode = AutoScaleMode.None;
+        TopMost = true;
+        ShowInTaskbar = false;
+        BackColor = Color.Black;
+        Opacity = .38;
+        DoubleBuffered = true;
+        Cursor = Cursors.Cross;
+        KeyPreview = true;
+        Bounds = SystemInformation.VirtualScreen;
+        Shown += delegate { Bounds = SystemInformation.VirtualScreen; Activate(); };
+        KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) DialogResult = DialogResult.Cancel; };
+        MouseDown += (_, e) =>
+        {
+            if (e.Button != MouseButtons.Left) { DialogResult = DialogResult.Cancel; return; }
+            origin = e.Location; Capture = true;
+        };
+        MouseMove += (_, e) =>
+        {
+            if (origin is not Point p) return;
+            area = Between(p, e.Location);
+            Invalidate();
+        };
+        MouseUp += (_, e) =>
+        {
+            if (origin is not Point p) return;
+            Capture = false;
+            Selection = RectangleToScreen(Between(p, e.Location));
+            DialogResult = Selection.Width > 2 && Selection.Height > 2 ? DialogResult.OK : DialogResult.Cancel;
+        };
+    }
+    internal static Rectangle Between(Point a, Point b) => Rectangle.FromLTRB(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Max(a.X, b.X), Math.Max(a.Y, b.Y));
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        using var pen = new Pen(Color.Aquamarine, 4);
+        if (origin.HasValue) e.Graphics.DrawRectangle(pen, area);
+        foreach (var screen in Screen.AllScreens)
+        {
+            var bounds = RectangleToClient(screen.WorkingArea);
+            TextRenderer.DrawText(e.Graphics, "Drag to capture   •   Esc to cancel", SystemFonts.MessageBoxFont,
+                new Rectangle(bounds.Left, bounds.Top + 30, bounds.Width, 45), Color.White, TextFormatFlags.HorizontalCenter);
+        }
+    }
+}
